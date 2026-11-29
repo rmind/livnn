@@ -1,0 +1,24 @@
+services:
+  lib:
+    # C library
+    build:
+      context: .
+      dockerfile: compose/Dockerfile
+    image: livnn-lib
+    cap_add:
+      - SYS_PTRACE  # GDB
+    volumes:
+      - ./src:/build
+      - ./data:/data
+
+  pylivnn:
+    # Python library
+    build:
+      context: .
+      dockerfile: compose/pylivnn.Dockerfile
+    depends_on:
+      - lib
+    image: pylivnn
+    volumes:
+      - ./:/src
+      - ./data:/data

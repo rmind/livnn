@@ -1,0 +1,53 @@
+/*
+ * Copyright (c) 2025 Mindaugas Rasiukevicius <rmind at noxt eu>
+ * All rights reserved.
+ *
+ * Use is subject to license terms, as specified in the LICENSE file.
+ */
+
+#ifndef	_LAYEROPS_H_
+#define	_LAYEROPS_H_
+
+#include "tensor.h"
+#include "vpu.h"
+
+/*
+ * Initialization of weights.
+ */
+
+void	he_normal_init(vpu_addr_t *, const size_t,
+	    const tensor_dims_t *, const tensor_dims_t *);
+
+void	glorot_uniform_init(vpu_addr_t *, const size_t,
+	    const tensor_dims_t *, const tensor_dims_t *);
+
+/*
+ * Convolution/pooling layer transformations.
+ */
+
+unsigned calc_spatial_dim(unsigned, unsigned, unsigned, unsigned, unsigned);
+
+unsigned tconv_calc_dim(unsigned, unsigned, unsigned, unsigned, unsigned);
+
+void	im2col(tensor_t *, const unsigned, const unsigned,
+	    const unsigned, const unsigned, tensor_t *);
+
+void	col2im(tensor_t *, const unsigned, const unsigned,
+	    const unsigned, const unsigned, tensor_t *);
+
+/*
+ * Softmax and loss functions.
+ */
+
+fpnum_t	softmax(const fpnum_t * restrict, unsigned, fpnum_t * restrict);
+
+fpnum_t	mean_squared_error(const fpnum_t * restrict, const fpnum_t * restrict,
+	    const unsigned, fpnum_t * restrict);
+
+fpnum_t	categorical_cross_entropy(const fpnum_t * restrict,
+	    const fpnum_t * restrict, const unsigned, fpnum_t * restrict);
+
+fpnum_t	binary_cross_entropy(const fpnum_t * restrict,
+	    const fpnum_t * restrict, const unsigned, fpnum_t * restrict);
+
+#endif

@@ -1,0 +1,60 @@
+[project]
+name = "livnn"
+version = "0.0.1"
+description = "livnn - is a tiny neural network (NN) framework and library"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "BSD-2-Clause"
+keywords = ["neural network", "cnn"]
+dependencies = []
+
+[project.urls]
+github = "https://github.com/rmind/livnn"
+
+[dependency-groups]
+dev = [
+    "cython>=3.2.0",
+    "cython-lint>=0.22.0",
+    "pytest>=8.4.2",
+    "ruff>=0.14.1",
+    "setuptools>=82.0.0",
+]
+
+[build-system]
+requires = ["cython>=3.2.0", "setuptools>=82.0.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.package-data]
+# See: https://github.com/astral-sh/uv/issues/10950
+livnn = [
+    "core.pyx", "core.pxd",
+    "tensor_base.pyx", "tensor_base.pxd",
+    "dataset_base.pyx", "dataset_base.pxd",
+]
+
+[[tool.setuptools.ext-modules]]
+name = "livnn.tensor_base"
+sources = ["livnn/tensor_base.pyx"]
+libraries = ["livnn"]
+include-dirs = ["/usr/local/include"]
+library-dirs = ["/usr/local/lib"]
+extra-compile-args = ["-Wall", "-Wextra", "-Werror"]
+
+[[tool.setuptools.ext-modules]]
+name = "livnn.dataset_base"
+sources = ["livnn/dataset_base.pyx"]
+libraries = ["livnn"]
+include-dirs = ["/usr/local/include"]
+library-dirs = ["/usr/local/lib"]
+extra-compile-args = ["-Wall", "-Wextra", "-Werror"]
+
+[[tool.setuptools.ext-modules]]
+name = "livnn.core"
+sources = ["livnn/core.pyx"]
+libraries = ["livnn"]
+include-dirs = ["/usr/local/include"]
+library-dirs = ["/usr/local/lib"]
+extra-compile-args = ["-Wall", "-Wextra", "-Wcast-qual", "-Werror"]
+
+[tool.ruff]
+line-length = 80

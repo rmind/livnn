@@ -1,0 +1,7 @@
+data/
+*.o
+*.so
+*.dSYM/
+__pycache__/
+**/pylivnn/livnn/*.c
+**/pylivnn/*.egg-info/
