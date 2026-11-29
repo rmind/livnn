@@ -22,6 +22,7 @@
 
 #include <stdlib.h>
 #include <inttypes.h>
+#include <errno.h>
 
 #define	_IMAGE_PRIVATE
 #include "tensor.h"
@@ -76,6 +77,17 @@ dataset_augment_init(dataset_augment_t *spec)
 		spec->cutout_iterations = spec->cutout_iterations ?: 5;
 	}
 }
+
+#if defined(DISABLE_IMAGE)
+
+image_t *
+image_augment(image_t *, const dataset_augment_t *)
+{
+	errno = ENOTSUP;
+	return NULL;
+}
+
+#else
 
 static image_t *
 image_augment_cutout(image_t *img, const dataset_augment_t *spec)
@@ -221,3 +233,5 @@ image_augment(image_t *img, const dataset_augment_t *spec)
 	 */
 	return image_transform_complete(img);
 }
+
+#endif
