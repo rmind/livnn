@@ -53,6 +53,7 @@ from livnn.layer import Linear, WeightInitID
 from livnn.loss import BCELoss
 from livnn.optim import SGD
 from livnn.nn import NN, Graph
+from livnn.dataset import Dataset, DatasetItem
 
 in_l = Linear(outputs=3, weight_init=WeightInitID.GLOROT_UNIFORM)
 loss_l = BCELoss()
@@ -75,6 +76,14 @@ nn = NN(
     epochs=10000,
     optimizer=SGD(learning_rate=0.1),
 )
+ds = Dataset((1, 1, 1, 2), 1)
+ds.add(
+    [
+        DatasetItem(inp, [out]) for inp, out in (
+        ([0, 0], 0), ([0, 1], 1), ([1, 0], 1), ([1, 1], 0))
+    ]
+)
+nn.train(ds)
 ```
 
 ## Library development
