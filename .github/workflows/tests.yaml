@@ -1,0 +1,70 @@
+name: Tests
+on: [push]
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build_and_tests_linux:
+    name: Build and run the tests (Linux)
+    runs-on: ubuntu-24.04  # NOTE: bump in publish-pypi.yaml too
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v6
+        with:
+          submodules: 'recursive'
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build the image and run the tests
+        # Note: unit tests as ran as part of the build process
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: compose/Dockerfile
+          tags: rmind/livnn:ci
+          load: true  # load the image into the runner's local Docker
+          cache-from: type=gha,scope=livnn
+          cache-to: type=gha,mode=max,scope=livnn
+
+      - name: Build the Python package
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: compose/pylivnn.Dockerfile
+          tags: rmind/pylivnn:ci
+          load: true
+          cache-from: type=gha,scope=pylivnn
+          cache-to: type=gha,mode=max,scope=pylivnn
+
+  #build_and_tests_macos:
+  #  name: Build and run the tests (MacOS)
+  #  runs-on: macos-15  # NOTE: bump in publish-pypi.yaml too
+  #  steps:
+  #    - name: Check out the repo
+  #      uses: actions/checkout@v6
+  #      with:
+  #        submodules: 'recursive'
+
+  #    - name: Install dependencies
+  #      id: deps-macos
+  #      uses: mamba-org/setup-micromamba@v3
+  #      with:
+  #        environment-name: wheel-deps
+  #        create-args: >-
+  #          -c conda-forge
+  #          blis libopencl-devel clblast libjpeg-turbo
+  #        init-shell: none  # don't activate the env
+  #        cache-environment: true
+  #        post-cleanup: none
+
+  #    - name: Build-test
+  #      env:
+  #        DEPS_PREFIX: ${{ steps.deps-macos.outputs.environment-path }}
+  #      run: |
+  #        set -x
+  #        brew install libtool clblast libspng
+  #        export PKG_CONFIG_PATH="${DEPS_PREFIX}/lib/pkgconfig"
+  #        cd src && make distclean && make -j $(getconf _NPROCESSORS_ONLN) tests
