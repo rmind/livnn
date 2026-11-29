@@ -12,8 +12,7 @@ RUN update-alternatives --install /usr/bin/cc cc /usr/bin/clang-19 20
 RUN update-alternatives --set cc /usr/bin/clang-19
 
 RUN apt-get install -y \
-    libbsd-dev libblis64-dev \
-    libjpeg62-turbo-dev libspng-dev libvips-dev \
+    libblis64-dev libjpeg62-turbo-dev libspng-dev libvips-dev \
     opencl-c-headers ocl-icd-opencl-dev libclblast-dev oclgrind
 
 RUN apt-get install -y \

@@ -73,9 +73,12 @@ CFLAGS+=	-fvisibility=hidden
 OBJDIR=		build
 endif
 
-# Performance
+# Custom options
 ifdef NATIVE_OPTIMIZE
 CFLAGS+=	-Ofast -march=native -fno-signed-zeros -fno-trapping-math
+endif
+ifdef DISABLE_IMAGE
+CFLAGS+=	-DDISABLE_IMAGE=1
 endif
 
 #
@@ -107,6 +110,7 @@ CFLAGS+=	$(shell pkg-config --cflags blis | sed 's/-I/-isystem/g')
 LDFLAGS+=	$(shell pkg-config --libs blis)
 endif
 
+ifndef DISABLE_IMAGE
 CFLAGS+=	$(shell pkg-config --cflags libjpeg)
 LDFLAGS+=	$(shell pkg-config --libs libjpeg)
 
@@ -115,6 +119,7 @@ LDFLAGS+=	$(shell pkg-config --libs spng)
 
 CFLAGS+=	$(shell pkg-config --cflags vips | sed 's/-I/-isystem/g')
 LDFLAGS+=	$(shell pkg-config --libs vips)
+endif
 
 # OpenCL
 CFLAGS+=	-DCL_TARGET_OPENCL_VERSION=120 -DCL_SILENCE_DEPRECATION
@@ -171,8 +176,10 @@ OBJS+=		math/matrix.o
 OBJS+=		math/fpnum.o
 OBJS+=		math/misc.o
 
+ifndef DISABLE_IMAGE
 OBJS+=		image/image.o
 OBJS+=		image/transform.o
+endif
 
 OBJS+=		vpu/cpu/vpu_cpu.o
 OBJS+=		vpu/cpu/memobj.o
