@@ -1,7 +1,7 @@
 #
-# livnn library image
+# livnn library
 #
-FROM debian:12.10-slim AS livnn-lib
+FROM debian:12.10-slim
 
 #
 # Install dependencies.

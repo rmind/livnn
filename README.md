@@ -1,5 +1,7 @@
 # LivNN
 
+![TESTS](https://github.com/rmind/livnn/actions/workflows/tests.yaml/badge.svg)
+
 Upstream at: https://github.com/rmind/livnn
 
 **livnn** is a tiny neural network (NN) framework and library. It is written

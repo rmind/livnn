@@ -9,6 +9,7 @@ lint:
 	uv run cython-lint .
 
 tests:
+	uv sync
 	uv pip install -e .
 	uv run pytest tests
 
