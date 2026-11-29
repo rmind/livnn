@@ -34,11 +34,18 @@
 #include <math.h>
 #include <string.h>
 
-#if defined(USE_BLIS64_H)
-#include <cblas64.h>
-#else
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wunused-function"
+
+#if defined(__has_include) && __has_include(<cblas.h>)
 #include <cblas.h>
 #endif
+
+#if defined(__has_include) && __has_include(<cblas64.h>)
+#include <cblas64.h>
+#endif
+
+#pragma GCC diagnostic pop
 
 #define	_VEC_IMPL_PRIVATE
 #include "vpu_cpu_impl.h"

@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <fcntl.h>
 
 #define	_NN_PRIVATE
 #define	_STORAGE_PRIVATE

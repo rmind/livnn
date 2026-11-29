@@ -35,10 +35,8 @@ vpu_addr_t	tensor_get_vals(tensor_t *);
 vpu_addr_t	tensor_get_item(tensor_t *, unsigned);
 vpu_addr_t	tensor_get_chan(tensor_t *, unsigned, unsigned);
 
-fpnum_t *	tensor_map_vals(tensor_t *);
 fpnum_t *	tensor_map_item(tensor_t *, unsigned);
 fpnum_t *	tensor_map_chan(tensor_t *, unsigned, unsigned);
-void		tensor_map_release(tensor_t *);
 
 void		tensor_print(const char *, tensor_t *);
 

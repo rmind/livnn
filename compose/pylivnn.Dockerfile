@@ -1,19 +1,19 @@
 #
 # livnn library
 #
-FROM debian:12.10-slim
+FROM debian:13.8-slim
 
 # Install dependencies.
 RUN apt-get update -y && apt-get install -y \
-    build-essential clang-19 libtool libtool-bin \
+    build-essential clang-22 libtool libtool-bin \
     pkg-config gdb curl vim less
 
-RUN update-alternatives --install /usr/bin/cc cc /usr/bin/clang-19 20
-RUN update-alternatives --set cc /usr/bin/clang-19
+RUN update-alternatives --install /usr/bin/cc cc /usr/bin/clang-22 20
+RUN update-alternatives --set cc /usr/bin/clang-22
 
 RUN apt-get install -y \
     libblis64-dev libjpeg62-turbo-dev libspng-dev libvips-dev \
-    opencl-c-headers ocl-icd-opencl-dev libclblast-dev oclgrind
+    opencl-c-headers ocl-icd-opencl-dev libclblast-dev
 
 RUN apt-get install -y \
     python-is-python3 cython3 python3-pip patchelf
