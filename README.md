@@ -43,12 +43,16 @@ See the [API documentation here](docs/README.md).
 
 Install:
 ```shell
-uv add pylivnn
+uv add livnn
 ```
 
 Invoke:
 ```python
-from pylivnn import Sigmoid, Linear, BCELoss, NNSpec, NN
+from livnn.activation import Sigmoid
+from livnn.layer import Linear, WeightInitID
+from livnn.loss import BCELoss
+from livnn.optim import SGD
+from livnn.nn import NN, Graph
 
 in_l = Linear(outputs=3, weight_init=WeightInitID.GLOROT_UNIFORM)
 loss_l = BCELoss()
