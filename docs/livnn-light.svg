@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 534 188" width="534" height="188" role="img" aria-labelledby="livnn-title">
+  <title id="livnn-title">ΣLivNN</title>
+  <rect width="534" height="188" fill="#FFFFFF"/>
+  <g transform="translate(24,-6)">
+    <path d="M80 40H0L44 100L0 160H80" fill="none" stroke="#515151" stroke-width="1.5"/>
+    <path d="M104 50H124V130H166V150H104Z" fill="#515151"/>
+    <rect x="184" y="80" width="20" height="70" fill="#515151"/>
+    <path d="M218 80H240L253 116.4L266 80H288L263 150H243Z" fill="#515151"/>
+    <rect x="306" y="30" width="180" height="140" rx="8" fill="#CC0000"/>
+    <path d="M328 150V50H350L386 112V50H408L444 112V50H464V150H442L406 88V150H384L348 88V150Z" fill="#FFFFFF"/>
+  </g>
+</svg>

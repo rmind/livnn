@@ -1,4 +1,4 @@
-# LivNN
+<p align="center"><a href="https://github.com/rmind/livnn"><img src="./docs/livnn-light.svg" width="100px" border="0" alt="LivNN" /></a></p>
 
 ![TESTS](https://github.com/rmind/livnn/actions/workflows/tests.yaml/badge.svg)
 
