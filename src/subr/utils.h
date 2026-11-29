@@ -8,7 +8,6 @@
 #ifndef	_UTILS_H_
 #define	_UTILS_H_
 
-#include <sys/cdefs.h>
 #include <stdio.h>
 #include <stdbool.h>
 #include <inttypes.h>
@@ -100,12 +99,23 @@
 
 #if defined(__APPLE__)
 #include <libkern/OSByteOrder.h>
-#if 0
+#include <arpa/inet.h>
+#ifndef be16toh
 #define	be16toh(x)	ntohs(x)
+#endif
+#ifndef htobe16
 #define	htobe16(x)	htons(x)
+#endif
+#ifndef be32toh
 #define	be32toh(x)	ntohl(x)
+#endif
+#ifndef htobe32
 #define	htobe32(x)	htonl(x)
+#endif
+#ifndef be64toh
 #define	be64toh(x)	OSSwapBigToHostInt64(x)
+#endif
+#ifndef htobe64
 #define	htobe64(x)	OSSwapHostToBigInt64(x)
 #endif
 #endif

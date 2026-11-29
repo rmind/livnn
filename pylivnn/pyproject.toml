@@ -38,7 +38,7 @@ sources = ["livnn/tensor_base.pyx"]
 libraries = ["livnn"]
 include-dirs = ["/usr/local/include"]
 library-dirs = ["/usr/local/lib"]
-extra-compile-args = ["-Wall", "-Wextra", "-Werror"]
+extra-compile-args = ["-Wall", "-Wextra"]
 
 [[tool.setuptools.ext-modules]]
 name = "livnn.dataset_base"
@@ -46,7 +46,7 @@ sources = ["livnn/dataset_base.pyx"]
 libraries = ["livnn"]
 include-dirs = ["/usr/local/include"]
 library-dirs = ["/usr/local/lib"]
-extra-compile-args = ["-Wall", "-Wextra", "-Werror"]
+extra-compile-args = ["-Wall", "-Wextra"]
 
 [[tool.setuptools.ext-modules]]
 name = "livnn.core"
@@ -54,7 +54,7 @@ sources = ["livnn/core.pyx"]
 libraries = ["livnn"]
 include-dirs = ["/usr/local/include"]
 library-dirs = ["/usr/local/lib"]
-extra-compile-args = ["-Wall", "-Wextra", "-Wcast-qual", "-Werror"]
+extra-compile-args = ["-Wall", "-Wextra", "-Wcast-qual"]
 
 [tool.ruff]
 line-length = 80

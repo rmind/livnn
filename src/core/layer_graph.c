@@ -143,7 +143,7 @@ graph_load_nodes(nn_t *nn, const layer_spec_t *specs, size_t s_count,
 			if ((unsigned)m >= deque_count(nodes)) {
 				nn_decl_errx(nn, NN_ERR_INVALID,
 				    "invalid link %d for the layer %u",
-				    m, node->index, NULL);
+				    m, ll->layer, NULL);
 				goto out;
 			}
 			node = deque_get(nodes, m);
@@ -229,7 +229,7 @@ get_topological_order(nn_t *nn, deque_t *nodes)
 		}
 		nn_decl_errx(nn, NN_ERR_INVALID,
 		    "cycle involving node %d in the NN computational graph",
-		    node ? node->index : -1, NULL);
+		    node ? (int)node->index : -1, NULL);
 		goto err;
 	}
 	ASSERT(!deque_check_error(entry_nodes, false));

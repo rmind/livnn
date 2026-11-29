@@ -101,14 +101,15 @@ LIBTOOL?=	libtool
 
 LDFLAGS+=	-lm
 
-ifeq ($(SYSNAME),Linux)
+DEBIAN_VER:=	$(shell cat /etc/debian_version 2>/dev/null || echo "")
+ifdef DEBIAN_VER
 # HACK for Debian: unfortunately, the package doesn't supply pkg-config.
-CFLAGS+=	-DUSE_BLIS64_H -isystem /usr/include/x86_64-linux-gnu/blis64-openmp
+CFLAGS+=	-isystem /usr/include/x86_64-linux-gnu/blis64-openmp
 LDFLAGS+=	-L/usr/lib/x86_64-linux-gnu/blis64-openmp/ -lblis64
-else
+endif
+
 CFLAGS+=	$(shell pkg-config --cflags blis | sed 's/-I/-isystem/g')
 LDFLAGS+=	$(shell pkg-config --libs blis)
-endif
 
 ifndef DISABLE_IMAGE
 CFLAGS+=	$(shell pkg-config --cflags libjpeg)
