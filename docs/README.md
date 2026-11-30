@@ -1,3 +1,25 @@
-# LivNN API documentation
+# LivNN documentation
 
-- [Layers](docs/layers.md)
+## Table of contents
+
+- [Layers](layers.md)
+  - [General](layers.md#general)
+    - [Convolutional](layers.md#convolutional)
+    - [Linear (fully connected)](layers.md#linear-fully-connected)
+    - [Batch normalization](layers.md#batch-normalization)
+    - [Pooling (avg/max)](layers.md#pooling-avgmax)
+  - [Elementary operations](layers.md#elementary-operations)
+    - [Aggregation](layers.md#aggregation)
+    - [Scalar](layers.md#scalar)
+  - [Activation functions](layers.md#activation-functions)
+    - [Sigmoid](layers.md#sigmoid)
+    - [Tanh](layers.md#tanh)
+    - [SiLU](layers.md#silu)
+    - [ReLU](layers.md#relu)
+    - [Leaky-ReLU](layers.md#leaky-relu)
+    - [SELU](layers.md#selu)
+  - [Loss functions](layers.md#loss-functions)
+    - [Softmax CCE](layers.md#softmax-cce)
+    - [Sigmoid BCE](layers.md#sigmoid-bce)
+    - [Mean squared error](layers.md#mean-squared-error)
+    - [Binary cross entropy](layers.md#binary-cross-entropy)

@@ -21,10 +21,10 @@ Notation in the formulas:
 2D convolution operation.  Note: as with many frameworks, for efficiency,
 the convolution operation is technically implemented as a mathematical
 cross-correlation operation (sliding dot product).  Formula:
-$$
+```math
 O_{k,i,j} = \sum_{c=0}^{C-1} \sum_{m=0}^{K-1} \sum_{n=0}^{K-1}
     W_{k,c,m,n} \cdot X_{c,\; i \cdot s + m,\; j \cdot s + n} \;+\; B_k
-$$
+```
 
 Where $C$ is the number of input channels, $K$ is the kernel size, $s$ is
 the stride and $k$ indexes the output filter (channel).
@@ -41,9 +41,9 @@ the stride and $k$ indexes the output filter (channel).
 ### Linear (fully connected)
 Linear (fully-connected) layer. It performs a linear transformation to the
 input vector using the weights.  Formula:
-$$
+```math
 O = W X + B
-$$
+```
 
 `Linear(outputs, label=None, weight_init=None)`
 - `outputs` – number of output units.
@@ -54,14 +54,14 @@ $$
 Batch normalization: a technique to initially adjust the input values
 such that they would have zero mean/unit variance and then learn whether
 another distribution is better.  Formula:
-$$
+```math
 \mu = \frac{1}{N} \sum_{i=1}^{N} X_i, \qquad
 \sigma^2 = \frac{1}{N} \sum_{i=1}^{N} (X_i - \mu)^2
-$$
-$$
+```
+```math
 \hat{X} = \frac{X - \mu}{\sqrt{\sigma^2 + \epsilon}}, \qquad
 O = \gamma \hat{X} + \beta
-$$
+```
 
 Where $\mu$ and $\sigma^2$ are the mean and variance computed over the
 mini-batch, $\epsilon$ is a small constant for numerical stability, and
@@ -78,14 +78,14 @@ is initialized to 1 and $\beta$ to 0.
 
 ### Pooling (avg/max)
 Pooling is a non-linear down-sampling operation.  Formula:
-$$
+```math
 O_{i,j} = \max_{(m,n) \,\in\, R_{i,j}} X_{m,n}
 \qquad \text{(max pooling)}
-$$
-$$
+```
+```math
 O_{i,j} = \frac{1}{|R_{i,j}|} \sum_{(m,n) \,\in\, R_{i,j}} X_{m,n}
 \qquad \text{(average pooling)}
-$$
+```
 
 Where $R_{i,j}$ is the receptive field (pooling window) that maps to the
 output position $(i,j)$.
@@ -97,46 +97,44 @@ output position $(i,j)$.
 - `stride` – step size of the sliding window.
 - `label` – optional name for the layer.
 
-## Loss functions
+## Elementary operations
 
-### Softmax CCE
-Combined softmax and categorical cross-entropy loss.
+### Aggregation
+Aggregation layers combine multiple incoming branches (a fan-in) into a
+single output, by applying an element-wise operation across them.
+```math
+O = \sum_{i=1}^{N} X^{(i)} \qquad \text{(sum)}
+O = \prod_{i=1}^{N} X^{(i)} \qquad \text{(product)}
+```
 
-Formula:
-$$
-O_i = \frac{e^{X_i}}{\sum_j e^{X_j}}, \qquad
-L = -\sum_i T_i \log(O_i)
-$$
+Where $N$ is the number of incoming branches and $X^{(i)}$ is the input
+tensor from the $i$-th branch.
 
-`SoftmaxCCELoss(label=None)`
+`AggrSum(label=None)`
 - `label` – optional name for the layer.
 
-### Sigmoid BCE
-Combined sigmoid and binary cross-entropy (BCE) loss. Formula:
-$$
-O = \sigma(X) = \frac{1}{1 + e^{-X}}, \qquad
-L = -\big(T \log(O) + (1 - T) \log(1 - O)\big)
-$$
-
-`SigmoidBCELoss(label=None)`
+`AggrMul(label=None)`
 - `label` – optional name for the layer.
 
-### Mean squared error
-Mean squared error. Formula:
-$$
-L = \frac{1}{N} \sum_{i=1}^{N} (T_i - X_i)^2
-$$
+### Scalar
+Scalar layers apply an element-wise operation between the input and a
+fixed constant $c$.
+```math
+O = X + c \qquad \text{(add)}
+O = X \cdot c \qquad \text{(multiply)}
+O = X^{c} \qquad \text{(power)}
+```
 
-`MSELoss(label=None)`
+`Add(c, label=None)`
+- `c` – the constant added to the input.
 - `label` – optional name for the layer.
 
-### Binary cross entropy
-Binary cross-entropy (BCE) loss (a standalone layer).  Formula:
-$$
-L = -\big(T \log(X) + (1 - T) \log(1 - X)\big)
-$$
+`Mul(c, label=None)`
+- `c` – the constant the input is multiplied by.
+- `label` – optional name for the layer.
 
-`BCELoss(label=None)`
+`Pow(c, label=None)`
+- `c` – the exponent applied to the input.
 - `label` – optional name for the layer.
 
 ## Activation functions
@@ -144,36 +142,36 @@ $$
 ### Sigmoid
 Sigmoid, the standard logistic function: transforms a continuous real
 number into the range of (0, 1).  Formula:
-$$
+```math
 O = \sigma(X) = \frac{1}{1 + e^{-X}}
-$$
+```
 
 `Sigmoid(label=None)`
 - `label` – optional name for the layer.
 
 ### Tanh
 Hyperbolic tangent function.  The output is between -1 and 1.  Formula:
-$$
+```math
 O = \tanh(X) = \frac{e^{X} - e^{-X}}{e^{X} + e^{-X}}
-$$
+```
 
 `Tanh(label=None)`
 - `label` – optional name for the layer.
 
 ### SiLU
 Sigmoid-weighted linear unit (SiLU).  Formula:
-$$
+```math
 O = X \cdot \sigma(X) = \frac{X}{1 + e^{-X}}
-$$
+```
 
 `SiLU(label=None)`
 - `label` – optional name for the layer.
 
 ### ReLU
 Rectified Linear Unit (ReLU): simply a threshold at zero.  Formula:
-$$
+```math
 O = \max(0, X)
-$$
+```
 
 `ReLU(label=None)`
 - `label` – optional name for the layer.
@@ -181,20 +179,62 @@ $$
 ### Leaky-ReLU
 Leaky ReLU: gives a small positive slope for negative inputs, instead
 of cutting them off at zero.  Formula:
-$$
+```math
 O = \begin{cases} X & X > 0 \\ \alpha X & X \le 0 \end{cases}
 \qquad (\alpha = 0.01)
-$$
+```
 
 `LeakyReLU(label=None)`
 - `label` – optional name for the layer.
 
 ### SELU
 Scaled Exponential Linear Unit (SELU).  Formula:
-$$
+```math
 O = \lambda \begin{cases} X & X > 0 \\ \alpha (e^{X} - 1) & X \le 0 \end{cases}
 \qquad (\alpha = 1.67326,\ \lambda = 1.05070)
-$$
+```
 
 `SELU(label=None)`
+- `label` – optional name for the layer.
+
+## Loss functions
+
+### Softmax CCE
+Combined softmax and categorical cross-entropy loss.
+
+Formula:
+```math
+O_i = \frac{e^{X_i}}{\sum_j e^{X_j}}, \qquad
+L = -\sum_i T_i \log(O_i)
+```
+
+`SoftmaxCCELoss(label=None)`
+- `label` – optional name for the layer.
+
+### Sigmoid BCE
+Combined sigmoid and binary cross-entropy (BCE) loss. Formula:
+```math
+O = \sigma(X) = \frac{1}{1 + e^{-X}}, \qquad
+L = -\big(T \log(O) + (1 - T) \log(1 - O)\big)
+```
+
+`SigmoidBCELoss(label=None)`
+- `label` – optional name for the layer.
+
+### Mean squared error
+Mean squared error. Formula:
+```math
+L = \frac{1}{N} \sum_{i=1}^{N} (T_i - X_i)^2
+```
+
+`MSELoss(label=None)`
+- `label` – optional name for the layer.
+
+### Binary cross entropy
+Binary cross-entropy (BCE) loss (a standalone layer).  Formula:
+```math
+L = -\big(T \log(X) + (1 - T) \log(1 - X)\big)
+```
+
+`BCELoss(label=None)`
 - `label` – optional name for the layer.
