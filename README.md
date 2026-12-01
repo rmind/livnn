@@ -37,7 +37,7 @@ Also, includes support for:
 
 ## Documentation
 
-See the [API documentation here](docs/README.md).
+See the [documentation here](docs/README.md).
 
 ## Usage
 

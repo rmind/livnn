@@ -2,6 +2,14 @@
 
 ## Table of contents
 
+- [Introduction](nn.md)
+  - [Tensor](nn.md#tensor)
+  - [Layers](nn.md#layers)
+  - [Computational graph](nn.md#computational-graph)
+  - [Neural network](nn.md#neural-network)
+  - [Datasets](nn.md#datasets)
+  - [Training (backpropagation)](nn.md#training-backpropagation)
+- [Tensor](tensor.md)
 - [Layers](layers.md)
   - [General](layers.md#general)
     - [Convolutional](layers.md#convolutional)
@@ -27,3 +35,4 @@
    - [SGD](optim.md#sgd)
    - [AdamW](optim.md#adamw)
    - [L2 regularization](optim.md#l2-regularization)
+- [Datasets](datasets.md)
