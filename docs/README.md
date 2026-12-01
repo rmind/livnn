@@ -23,3 +23,7 @@
     - [Sigmoid BCE](layers.md#sigmoid-bce)
     - [Mean squared error](layers.md#mean-squared-error)
     - [Binary cross entropy](layers.md#binary-cross-entropy)
+- [Optimizers](optim.md)
+   - [SGD](optim.md#sgd)
+   - [AdamW](optim.md#adamw)
+   - [L2 regularization](optim.md#l2-regularization)

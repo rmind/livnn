@@ -2,18 +2,13 @@
 
 This page lists and describes the currently available layers in the LivNN
 framework.  Each section below provides the layer description, formula and
-its Python API.
-
-The documentation here also includes the activation functions and loss
-functions, as they are implemented and provided as layers.
+its Python API.  The documentation here also includes the activation functions
+and loss functions, as they are implemented and provided as layers.
 
 Notation in the formulas:
-- `X` – input to a layer
-- `O` – output of a layer
-- `W` – weights
-- `B` – bias
-- `T` – target / ground-truth label
-- `L` – the loss function
+- `X` – input to a layer, `O` – output of a layer
+- `W` – weights, `B` – bias
+- `L` – the loss function, `T` – target / ground-truth label
 
 ## General
 
@@ -29,7 +24,9 @@ O_{k,i,j} = \sum_{c=0}^{C-1} \sum_{m=0}^{K-1} \sum_{n=0}^{K-1}
 Where $C$ is the number of input channels, $K$ is the kernel size, $s$ is
 the stride and $k$ indexes the output filter (channel).
 
-`Conv2D(kernel_size, filters, padding=0, stride=1, label=None, weight_init=None)`
+```python
+Conv2D(kernel_size, filters, padding=0, stride=1, label=None, weight_init=None)
+```
 - `kernel_size` – size of the (square) convolution kernel.
 - `filters` – number of output filters (output channels).
 - `padding` – amount of zero-padding.
@@ -45,7 +42,9 @@ input vector using the weights.  Formula:
 O = W X + B
 ```
 
-`Linear(outputs, label=None, weight_init=None)`
+```python
+Linear(outputs, label=None, weight_init=None)
+```
 - `outputs` – number of output units.
 - `label` – optional name for the layer.
 - `weight_init` – weight initialization method.
@@ -68,7 +67,9 @@ mini-batch, $\epsilon$ is a small constant for numerical stability, and
 $\gamma$ (scale) and $\beta$ (shift) are learnable parameters. $\gamma$
 is initialized to 1 and $\beta$ to 0.
 
-`BatchNorm(decay=None, epsilon=None, force_stats_calc=False, label=None)`
+```python
+BatchNorm(decay=None, epsilon=None, force_stats_calc=False, label=None)
+```
 - `decay` – decay rate for the running (exponential moving average) mean
   and variance; defaults to `0.1`.
 - `epsilon` – $\epsilon$, the numerical-stability constant; defaults to `1e-5`.
@@ -90,8 +91,10 @@ O_{i,j} = \frac{1}{|R_{i,j}|} \sum_{(m,n) \,\in\, R_{i,j}} X_{m,n}
 Where $R_{i,j}$ is the receptive field (pooling window) that maps to the
 output position $(i,j)$.
 
-`MaxPool(kernel_size, padding=0, stride=1, label=None)`
-`AvgPool(kernel_size, padding=0, stride=1, label=None)`
+```python
+MaxPool(kernel_size, padding=0, stride=1, label=None)
+AvgPool(kernel_size, padding=0, stride=1, label=None)
+```
 - `kernel_size` – size of the (square) pooling window.
 - `padding` – amount of zero-padding applied to the input.
 - `stride` – step size of the sliding window.
@@ -103,37 +106,47 @@ output position $(i,j)$.
 Aggregation layers combine multiple incoming branches (a fan-in) into a
 single output, by applying an element-wise operation across them.
 ```math
-O = \sum_{i=1}^{N} X^{(i)} \qquad \text{(sum)}
+O = \sum_{i=1}^{N} X^{(i)} \qquad \text{(sum)}; \qquad
 O = \prod_{i=1}^{N} X^{(i)} \qquad \text{(product)}
 ```
 
 Where $N$ is the number of incoming branches and $X^{(i)}$ is the input
 tensor from the $i$-th branch.
 
-`AggrSum(label=None)`
+```python
+AggrSum(label=None)
+```
 - `label` – optional name for the layer.
 
-`AggrMul(label=None)`
+```python
+AggrMul(label=None)
+```
 - `label` – optional name for the layer.
 
 ### Scalar
 Scalar layers apply an element-wise operation between the input and a
 fixed constant $c$.
 ```math
-O = X + c \qquad \text{(add)}
-O = X \cdot c \qquad \text{(multiply)}
+O = X + c \qquad \text{(add)}; \qquad
+O = X \cdot c \qquad \text{(multiply)}; \qquad
 O = X^{c} \qquad \text{(power)}
 ```
 
-`Add(c, label=None)`
+```python
+Add(c, label=None)
+```
 - `c` – the constant added to the input.
 - `label` – optional name for the layer.
 
-`Mul(c, label=None)`
+```python
+Mul(c, label=None)
+```
 - `c` – the constant the input is multiplied by.
 - `label` – optional name for the layer.
 
-`Pow(c, label=None)`
+```python
+Pow(c, label=None)
+```
 - `c` – the exponent applied to the input.
 - `label` – optional name for the layer.
 
@@ -146,7 +159,9 @@ number into the range of (0, 1).  Formula:
 O = \sigma(X) = \frac{1}{1 + e^{-X}}
 ```
 
-`Sigmoid(label=None)`
+```python
+Sigmoid(label=None)
+```
 - `label` – optional name for the layer.
 
 ### Tanh
@@ -155,7 +170,9 @@ Hyperbolic tangent function.  The output is between -1 and 1.  Formula:
 O = \tanh(X) = \frac{e^{X} - e^{-X}}{e^{X} + e^{-X}}
 ```
 
-`Tanh(label=None)`
+```python
+Tanh(label=None)
+```
 - `label` – optional name for the layer.
 
 ### SiLU
@@ -164,7 +181,9 @@ Sigmoid-weighted linear unit (SiLU).  Formula:
 O = X \cdot \sigma(X) = \frac{X}{1 + e^{-X}}
 ```
 
-`SiLU(label=None)`
+```python
+SiLU(label=None)
+```
 - `label` – optional name for the layer.
 
 ### ReLU
@@ -173,7 +192,9 @@ Rectified Linear Unit (ReLU): simply a threshold at zero.  Formula:
 O = \max(0, X)
 ```
 
-`ReLU(label=None)`
+```python
+ReLU(label=None)
+```
 - `label` – optional name for the layer.
 
 ### Leaky-ReLU
@@ -184,7 +205,9 @@ O = \begin{cases} X & X > 0 \\ \alpha X & X \le 0 \end{cases}
 \qquad (\alpha = 0.01)
 ```
 
-`LeakyReLU(label=None)`
+```python
+LeakyReLU(label=None)
+```
 - `label` – optional name for the layer.
 
 ### SELU
@@ -194,31 +217,35 @@ O = \lambda \begin{cases} X & X > 0 \\ \alpha (e^{X} - 1) & X \le 0 \end{cases}
 \qquad (\alpha = 1.67326,\ \lambda = 1.05070)
 ```
 
-`SELU(label=None)`
+```python
+SELU(label=None)
+```
 - `label` – optional name for the layer.
 
 ## Loss functions
 
 ### Softmax CCE
-Combined softmax and categorical cross-entropy loss.
-
-Formula:
+Combined softmax and categorical cross-entropy (CCE) loss.  Formula:
 ```math
 O_i = \frac{e^{X_i}}{\sum_j e^{X_j}}, \qquad
 L = -\sum_i T_i \log(O_i)
 ```
 
-`SoftmaxCCELoss(label=None)`
+```python
+SoftmaxCCELoss(label=None)
+```
 - `label` – optional name for the layer.
 
 ### Sigmoid BCE
-Combined sigmoid and binary cross-entropy (BCE) loss. Formula:
+Combined sigmoid and binary cross-entropy (BCE) loss.  Formulas:
 ```math
 O = \sigma(X) = \frac{1}{1 + e^{-X}}, \qquad
 L = -\big(T \log(O) + (1 - T) \log(1 - O)\big)
 ```
 
-`SigmoidBCELoss(label=None)`
+```python
+SigmoidBCELoss(label=None)
+```
 - `label` – optional name for the layer.
 
 ### Mean squared error
@@ -227,7 +254,9 @@ Mean squared error. Formula:
 L = \frac{1}{N} \sum_{i=1}^{N} (T_i - X_i)^2
 ```
 
-`MSELoss(label=None)`
+```python
+MSELoss(label=None)
+```
 - `label` – optional name for the layer.
 
 ### Binary cross entropy
@@ -236,5 +265,7 @@ Binary cross-entropy (BCE) loss (a standalone layer).  Formula:
 L = -\big(T \log(X) + (1 - T) \log(1 - X)\big)
 ```
 
-`BCELoss(label=None)`
+```python
+BCELoss(label=None)
+```
 - `label` – optional name for the layer.
