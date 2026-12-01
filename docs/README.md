@@ -36,3 +36,4 @@
    - [AdamW](optim.md#adamw)
    - [L2 regularization](optim.md#l2-regularization)
 - [Datasets](datasets.md)
+- [References](references.md)
