@@ -159,7 +159,7 @@ class MaxPool(Layer):
 
 class AvgPool(Layer):
     """
-    Pooling layer that takesthe average value.
+    Pooling layer that takes the average value.
     """
 
     def __init__(

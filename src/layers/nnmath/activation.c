@@ -147,7 +147,7 @@ relu_grad(const vpu_addr_t *vx, vpu_addr_t *vz, const size_t len)
 }
 
 /*
- * Leaky ReLU: give a small positive slope for negative inputs, instead
+ * Leaky ReLU: gives a small positive slope for negative inputs, instead
  * of cutting them off at zero.
  *
  * This function attempts to fix the dying ReLU problem.  The alpha value
@@ -179,7 +179,7 @@ lrelu_grad(const vpu_addr_t *vx, vpu_addr_t *vz, const size_t len)
 
 /*
  * SELU: Scaled Exponential Linear Unit
- * Note: ELU is just SeLU with SELU_LAMBDA = 1.
+ * Note: ELU is just SELU with SELU_LAMBDA = 1.
  *
  * Reference (page 11, formulas 7 and 14):
  *

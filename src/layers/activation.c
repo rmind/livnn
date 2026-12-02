@@ -16,7 +16,7 @@
  *	Improve Restricted Boltzmann Machines".
  *	https://www.cs.toronto.edu/~fritz/absps/reluICML.pdf
  *
- *	Xavier Glorot, Antoine Bordes, Yoshua Bengio, (2001),
+ *	Xavier Glorot, Antoine Bordes, Yoshua Bengio, (2011),
  *	"Deep Sparse Rectifier Neural Networks".
  *	http://proceedings.mlr.press/v15/glorot11a/glorot11a.pdf
  *

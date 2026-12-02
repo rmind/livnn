@@ -10,8 +10,8 @@
  * such that they would have zero mean/unit variance and then the learn
  * whether another distribution is better.
  *
- * This improves NN overall performance, although it appears that there
- * are competing theories explaining why is that the case.
+ * This improves overall NN performance, although it appears that there
+ * are competing theories explaining why that is the case.
  *
  * References:
  *
@@ -300,7 +300,7 @@ mini_batch_variance(bn_layer_t *layer, tensor_t *in,
 		 * Exponential moving average for variance.
 		 *
 		 * Update the moving average; we are using unbiased
-		 * variance here i.e. dividing by n - 1 rather n.
+		 * variance here i.e. dividing by n - 1 rather than n.
 		 */
 		mavg_var[c] = ((sqsum / (n - 1)) * layer->decay) +
 		    mavg_var[c] * (1.0 - layer->decay);

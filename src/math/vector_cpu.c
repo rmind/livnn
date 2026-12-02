@@ -79,7 +79,7 @@ vec_cpu_copy(const vpu_addr_t *vx, vpu_addr_t *vy, size_t n)
 }
 
 /*
- * vec_cpu_matmul: compute the dot product between two matrices.
+ * vec_cpu_matmul: compute the matrix product of two matrices.
  */
 static int
 vec_cpu_matmul(const matrix_t *a, const matrix_t *b,
@@ -157,7 +157,7 @@ vec_cpu_mult(const vpu_addr_t *vx, const vpu_addr_t *vy,
 }
 
 /*
- * vec_cpu_xmult: in-place multiple vector X by the vector Y
+ * vec_cpu_xmult: in-place multiply vector X by the vector Y
  *
  *	X = X * Y
  */
@@ -173,7 +173,7 @@ vec_cpu_xmult(vpu_addr_t *vx, const vpu_addr_t *vy, size_t n)
 }
 
 /*
- * vec_cpu_add: in-place add two vectors.
+ * vec_cpu_xadd: in-place add two vectors.
  *
  *	X = X + Y
  */
@@ -189,7 +189,7 @@ vec_cpu_xadd(vpu_addr_t *vx, const vpu_addr_t *vy, size_t n)
 }
 
 /*
- * vec_cpu_pow: in-place power function on vector.
+ * vec_cpu_xpow: in-place power function on vector.
  *
  *	X = Xᶜ
  */

@@ -144,7 +144,7 @@ out:
 
 /*
  * image_decode: read the buffer of a specified image type (JPEG, PNG)
- * and decode into a plain bitmap (8-bits for each RGB per pixel).
+ * and decode into a plain bitmap (8 bits per RGB channel).
  */
 image_t *
 image_decode(const void *buf, size_t len, image_type_t type)

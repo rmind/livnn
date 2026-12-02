@@ -39,7 +39,7 @@ unsigned	dataset_target_count(const dataset_t *);
  *	dataset_batch_t *batch;
  *
  *	dataset_iter_reset(ds, &iter);
- *	while ((batch = dataset_iter_batch(ds, &iter)) != NULL) {
+ *	while ((batch = dataset_iter_batch(&iter)) != NULL) {
  *		...
  *	}
  */

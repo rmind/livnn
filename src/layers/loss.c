@@ -11,7 +11,7 @@
  * Loss function (also known as cost, error or objective function) is a
  * measure of how good the model's prediction is on a particular class.
  * If the value is closer to zero, then it means that the prediction is
- * closer to accurate.  If the value is high, then the prediction is off.
+ * more accurate.  If the value is high, then the prediction is off.
  * Loss is normally calculated over the entire mini-batch.
  *
  * Important notes

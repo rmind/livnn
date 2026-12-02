@@ -16,7 +16,7 @@ from livnn.tensor import Tensor
 t = Tensor.from_list([[[[1]]]])
 ```
 
-For a full documentation, see the page on [tensor API](tensor.md).
+For the full documentation, see the page on [tensor API](tensor.md).
 
 ## Layers
 
@@ -30,16 +30,16 @@ convolutional layer, activation functions and the loss (cost) function.
 The activation functions and loss functions are implemented and provided
 as layers.
 
-See the [layers.md](layers page) for a full list list and description.
+See the [layers page](layers.md) for a full list and description.
 
 ## Computational graph
 
 A neural network can have an architecture with complex links between the
 layers.  Therefore, it is defined as a _computational graph_.  The graph
 must be a directed acyclic graph (DAG).  The feed-forward operation starts
-from one input layer (although it may have several inputs).  The must be
-one total loss function (layer), although the network may have several
-outputs serving as results.
+from one input layer (although the network may have several inputs).  There
+must be one total loss function (layer), although the network may have
+several outputs serving as results.
 
 Consider the following graph:
 
@@ -66,7 +66,7 @@ to specify an edge (link):
 ```python
 from livnn.layer import Add, AggrMul, Mul, Pow
 
-A = Mul(c=1)
+A = Mul(c=2)
 B = Mul(c=3)
 C = Add(c=0.5)
 D = Pow(c=2)
@@ -75,7 +75,7 @@ E = AggrMul()
 A >> (B, C, D) >> E
 ```
 
-Once links are defined, they layers must be wrapped using a `Graph` object,
+Once links are defined, the layers must be wrapped using a `Graph` object,
 specifying the main input layer as a parameter:
 
 ```python
@@ -87,11 +87,11 @@ graph = Graph(A)
 ## Neural network
 
 The `NN` class ties together the input shape, the computational graph and,
-optionally, an optimizer into a single object.  It can be used for inference
-or training.  Creating an instance immediately builds the underlying native
-network: it computes and allocates the tensor volumes for every layer and,
-if `training=True`, also allocates the backpropagation buffers and
-initializes the weights.
+optionally, the optimizer into a single object.  It can be used for inference
+or training.  Creating an instance builds the underlying native network: it
+computes and allocates the tensor volumes for every layer and, if
+`training=True`, also allocates the backpropagation buffers and initializes
+the weights.
 
 ```python
 NN(
@@ -175,7 +175,7 @@ CASES = (
     ([1, 1], 0),
 )
 
-# One item per mini-batch; we use "width" to represent to 2 values, while
+# One item per mini-batch; we use "width" to represent the 2 values, while
 # the rest of the 4D shape is just 1s. One target value (the XOR result)
 # per item.
 
@@ -193,19 +193,16 @@ print(len(ds))  # 4
 - The data is split into mini-batches of `batch_size` items.
 
 For each mini-batch, it:
-* Feeds the mini-batch tensor forward through the computational graph.
-* Computes the total loss (and the first upstream gradient, `∂L/∂O`),
+- Feeds the mini-batch tensor forward through the computational graph.
+- Computes the total loss (and the first upstream gradient, `∂L/∂O`),
   using the mini-batch's targets.
-* Runs backpropagation from the total loss layer through the graph,
-  computing the local gradients (∂L/∂W, ∂L/∂B) for every layer.
-* Updates every layer's weights using the optimizer (see
-  [Optimizers](optim.md)).
+- Runs backpropagation from the total loss layer through the graph,
+  computing the local gradients (`∂L/∂W`, `∂L/∂B`) for every layer.
+- Updates every layer's weights using the optimizer (see
+  [optimizers](optim.md)).
 
-Requirements, checked by `train()`:
-- The `NN` must have been constructed with `training=True`.
-  output (e.g. `BCELoss`, `MSELoss`, `SoftmaxCCELoss`, `SigmoidBCELoss`).
 The shape of dataset items must match the batch size and shape parameters
-passed to the `NN`.  The computational graph must contain a total layer.
+passed to the `NN`.  The computational graph must contain a loss layer.
 
 ### Example
 

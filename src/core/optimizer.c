@@ -12,9 +12,9 @@
  * - Performs the actual update of the weights (learnable parameters).
  * - Applies L2 regularization (sometimes referred to as weight decay).
  *
- * Note: although the L2 regularization is a mathematical term to the
- * loss function, the optimization interface is a more practical place
- * to apply its gradient.
+ * Note: although L2 regularization is, mathematically, a term added to
+ * the loss function, the optimization interface is a more practical
+ * place to apply its gradient.
  */
 
 #include <stdlib.h>
@@ -231,16 +231,16 @@ optimizer_regularize(const optimizer_t *ctx, weights_param_t *dwp,
 	 *	R(W) = 1/2 ∑ₖ∑ₗWₖₗ²
 	 *	L = loss-func + λR(W)
 	 *
-	 * Derivative for the term:
+	 * Derivative of the term:
 	 *
-	 *	∂L/∂p (1/2 λW²) = λW
+	 *	∂/∂W (1/2 λW²) = λW
 	 */
 	vec_xmult_addc(&dwp->values, &wp->values,
 	    wp->size, spec->l2_reg_strength);
 }
 
 /*
- * optimizer_update: update each parameters given their derivatives.
+ * optimizer_update: update each parameter given its derivative.
  * This is where stochastic optimization is performed.
  */
 void

@@ -79,7 +79,7 @@ otherwise used to implement LivNN.
 
 - Krizhevsky, A., Sutskever, I., & Hinton, G. E. (2012). *ImageNet
   classification with deep convolutional neural networks*.
-  [https://dl.acm.org/doi/10.1145/3065386](https://dl.acm.org/doi/10.1145/3065386)
+  [https://dl.acm.org/doi/10.5555/2999134.2999257](https://dl.acm.org/doi/10.5555/2999134.2999257)
 
 - LeCun, Y., Bottou, L., Bengio, Y., & Haffner, P. (1998). Gradient-based
   learning applied to document recognition. *Proceedings of the IEEE*,

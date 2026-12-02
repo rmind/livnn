@@ -70,7 +70,7 @@ verify_test_1(nn_t *nn)
 
 /*
  * nn_test_1: Single batch, single layer, one epoch; verify that the output
- * vector, * gradients and the weight update are mathematically correct.
+ * vector, gradients and the weight update are mathematically correct.
  */
 static void
 nn_test_1(void)

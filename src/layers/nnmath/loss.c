@@ -36,7 +36,7 @@
  *	L = 1/n Σᵢ (tᵢ - pᵢ)²
  *	∂L/∂p = 2/n (pᵢ - tᵢ)
  *
- * Note: p - prediction, y - target.
+ * Note: p - prediction, t - target.
  */
 fpnum_t
 mean_squared_error(const fpnum_t * restrict prediction,
@@ -63,7 +63,7 @@ mean_squared_error(const fpnum_t * restrict prediction,
  * Binary or Bernoulli cross-entropy loss.
  *
  * Input: probability values between 0 and 1, e.g. from a sigmoid function.
- * Used for binary classification , where the number of classes is restricted
+ * Used for binary classification, where the number of classes is restricted
  * to two (C = 2).  Therefore, each sample is strictly either matching (1) or
  * not (0).
  *

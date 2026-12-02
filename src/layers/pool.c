@@ -313,7 +313,7 @@ maxpool_backprop(void *ctx, const layer_iter_t *, tensor_t *upstream_grad,
  *   y  =  ——————————————  ;  ——  =  —
  *               n            dx     n
  *
- * In other words, we take the upstream gradient values and divide it by
+ * In other words, we take the upstream gradient values and divide them by
  * the kernel volume.  Note that we accumulate, as we slide the window.
  */
 

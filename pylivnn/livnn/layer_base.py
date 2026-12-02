@@ -135,7 +135,7 @@ class Layer:
     @property
     def grad(self) -> Tensor | None:
         """
-        Tensor representing the gradient (with the respect to input X),
+        Tensor representing the gradient (with respect to input X),
         assuming there is only one edge (branch) to this layer.
         """
         return self.nn.get_layer_gradient(self)

@@ -67,7 +67,7 @@ class ReLU(Layer):
 
 class LeakyReLU(Layer):
     """
-    Leaky ReLU: give a small positive slope for negative inputs, instead
+    Leaky ReLU: gives a small positive slope for negative inputs, instead
     of cutting them off at zero.
     """
 

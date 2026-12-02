@@ -32,7 +32,7 @@ Tensor.from_bytes(shape: tuple[int, int, int, int], buf: bytes | bytearray | mem
 ```python
 Tensor.from_numpy(values: numpy.ndarray)
 ```
-- `v` – a 4-dimensional NumPy array; it is converted to a contiguous
+- `values` – a 4-dimensional NumPy array; it is converted to a contiguous
   `float32` array internally.  Requires `numpy` to be installed.
 
 ### Methods
@@ -41,7 +41,7 @@ Tensor.from_numpy(values: numpy.ndarray)
   `(batch_size, channels, height, width)` tuple.
 - `assign(values: list | tuple | bytes | memoryview)` – overwrite the
   tensor's values in place, without changing its shape; `values` must
-  contain must contain the same number of elements as the tensor.
+  contain the same number of elements as the tensor.
 - `to_list(flatten: bool = False)` – return the values as nested
   lists matching the tensor's shape, or as a single flat list if
   `flatten=True`.
@@ -81,6 +81,10 @@ print(t)  # [[[[9.0, 9.0], [9.0, 9.0]]]]
 From NumPy:
 
 ```python
+import numpy as np
+
+from livnn.tensor import Tensor
+
 arr = np.array([[[[1, 2], [3, 4]]]], dtype=np.float32)
 t = Tensor.from_numpy(arr)
 print(t.to_numpy())

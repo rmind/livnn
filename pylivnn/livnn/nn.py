@@ -155,7 +155,7 @@ class NN:
     def run(self, input: Tensor):
         """
         Evaluate the input and get the prediction i.e. pass the tensor
-        through the network and get the classification.
+        through the network and get the output.
         """
         return self.nn.run(input)
 

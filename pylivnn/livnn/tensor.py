@@ -90,7 +90,7 @@ class Tensor(TensorBase):
     @classmethod
     def from_numpy(cls, v):
         """
-        Create a tensor from the multi-dimensional numpy array.
+        Create a tensor from a multi-dimensional NumPy array.
         """
 
         if np is None:
@@ -104,7 +104,7 @@ class Tensor(TensorBase):
 
     def to_numpy(self):
         """
-        Copy the tensor into the multi-dimensional numpy array.
+        Copy the tensor into a multi-dimensional NumPy array.
         """
 
         if np is None:

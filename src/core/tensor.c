@@ -140,7 +140,7 @@ tensor_copy_from(tensor_t *t, const tensor_t *t_from)
 }
 
 /*
- * tensor_set_batchsize: change batch size, as long as its within capacity.
+ * tensor_set_batchsize: change batch size, as long as it's within capacity.
  * This accommodates partial batches, where size may change temporarily.
  */
 __dso_public int

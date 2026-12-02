@@ -140,7 +140,7 @@ dataset_iter_batch(dataset_iter_t *iter)
 }
 
 /*
- * Interface to build build the dataset.
+ * Interface to build the dataset.
  */
 
 void
@@ -269,7 +269,7 @@ dataset_add_item(dataset_t *ds, const fpnum_t *values,
 		break;
 	}
 
-	// Next pending batch; if the batch is complete, the push.
+	// Advance to the next pending item; if the batch is complete, push it.
 	if (++ds->pending_item == ds->batch_size) {
 		dataset_insert_batch(ds, batch);
 		ds->pending_batch = NULL;

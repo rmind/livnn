@@ -122,7 +122,7 @@ cdef class TensorBase:
 
     def get_shape(self) -> tuple:
         """
-        Return the shape of the tensor."
+        Return the shape of the tensor.
         """
         return (
             self.batch_size,

@@ -1,7 +1,7 @@
 # Datasets
 
 A `Dataset` holds the training items (inputs and their targets) and groups
-them into mini-batches used by [training](nn.md#training).
+them into mini-batches used by [training](nn.md#training-backpropagation).
 
 ```python
 Dataset(shape: tuple[int, int, int, int], target_count: int)
@@ -38,7 +38,7 @@ CASES = (
     ([1, 1], 0),
 )
 
-# One item per mini-batch; we use "width" to represent to 2 values, while
+# One item per mini-batch; we use "width" to represent the 2 values, while
 # the rest of the 4D shape is just 1s. One target value (the XOR result)
 # per item.
 

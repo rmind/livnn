@@ -48,14 +48,14 @@ typedef struct {
 
 	/*
 	 * Initialize the layer for back-propagation.  This may include
-	 * memory allocations needed only for training.  Thes resources
+	 * memory allocations needed only for training.  These resources
 	 * should be freed in ops->destroy().
 	 */
 	int	(*init_back_prop)(void *, unsigned,
 	    const tensor_dims_t *, tensor_dims_t *);  // optional
 
 	/*
-	 * Calculate the weight sizes.  They layer may also provide a
+	 * Calculate the weight sizes.  The layer may also provide a
 	 * custom initialization function.
 	 */
 	weights_spec_t (*calc_params)(const void *, const tensor_dims_t *);

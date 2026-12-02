@@ -605,7 +605,7 @@ nn_feed_forward(nn_t *nn, layer_t *input_layer, tensor_t *in)
 	 * - Multi-input layers (L_MULTI_IN) must support an aggregation
 	 *   operation (or, e.g., concatenation).  Forward-propagation is
 	 *   therefore invoked for each link (child).  We also indicate
-	 *   whether its the first/last edge.
+	 *   whether it's the first/last edge.
 	 */
 	iter = layer_iter_create(&nn->graph, input_layer, LAYER_ITER_FORW);
 	while ((l = layer_iter_next(iter)) != NULL) {
@@ -685,7 +685,7 @@ nn_train(nn_t *nn, dataset_t *ds)
 }
 
 /*
- * _nn_decl_error: set the NN-level error message and log it.
+ * _nn_decl_err: set the NN-level error message and log it.
  * If LOG_EMSG flag is set, then append the system-level error message.
  */
 void

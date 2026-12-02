@@ -6,16 +6,17 @@
  */
 
 /*
- * The weights structure abstracts the, primarily learnable, parameters.
+ * The weights structure abstracts the parameters, which are primarily
+ * learnable parameters.
  *
  * NOTE: We collectively refer to them as "weights", even though biases
- * are not the same as weights and some layers may have other kind of
+ * are not the same as weights and some layers may have other kinds of
  * learnable or non-learnable parameters.
  *
  * The "weights" abstraction has similarities with the tensor structure
  * and serves a similar purpose.  This interface abstracts:
  *
- * - Two parameters, typically weights and biases, but may be others.
+ * - Two parameters, typically weights and biases, but there may be others.
  *
  * - Provides accumulator buffers for intermediate derivatives.
  *

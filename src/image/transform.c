@@ -128,7 +128,7 @@ out:
 }
 
 /*
- * image_rotate: rotate image by specified number in degrees (0-360 °).
+ * image_rotate: rotate image by the specified number of degrees (0-360°).
  */
 image_t *
 image_rotate(image_t *img, int degrees)

@@ -335,7 +335,8 @@ out:
  * layer_graph_load: given the layer specification (nodes) and links (edges),
  * produce a graph representation of the layers.
  *
- * => On error, returns layer_graph_t structure with `layers' set to NULL.
+ * => On error, returns a zeroed layer_graph_t structure, i.e. with
+ *    `index_layers' set to NULL.
  */
 layer_graph_t
 layer_graph_load(nn_t *nn, const layer_spec_t *specs, size_t s_count,

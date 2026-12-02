@@ -121,7 +121,7 @@ image_augment_cutout(image_t *img, const dataset_augment_t *spec)
 		/*
 		 * Geometric progression: if the initial scale is up to 50%,
 		 * then it will have 1 mask; in the next iteration, it will
-		 * be 25% and 2 masks; then %12.5 and 4 masks; and so on.
+		 * be 25% and 2 masks; then 12.5% and 4 masks; and so on.
 		 */
 		s /= 2;
 		nmasks *= 2;

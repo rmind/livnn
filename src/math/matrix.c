@@ -57,7 +57,7 @@ matrix_zero(matrix_t *m)
 }
 
 /*
- * Get the offset of x_i,j given i row and y column.
+ * Get the offset of x_i,j given i row and j column.
  * Note: we count from zero.
  */
 

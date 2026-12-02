@@ -10,7 +10,7 @@
  *
  * - Implements the traversal of the neural network nodes (computational
  *   graph of layers) to compute the gradients (derivatives) and update the
- *   weights (parameters) using stochastic optimization (gradient descend).
+ *   weights (parameters) using stochastic optimization (gradient descent).
  *
  * - Back-propagation is a recursive application of the *chain rule* on
  *   a computational graph to get the gradients of all inputs and learnable
@@ -29,7 +29,7 @@
  *	∂L/∂W – local gradients (or a partial derivative w.r.t. weights)
  *	∂L/∂B – referring specifically to partial derivative w.r.t bias
  *
- *	Upstream gradient – is a gradient that is feed to a layer (node
+ *	Upstream gradient – is a gradient that is fed to a layer (node
  *	in the computation graph) during backpropagation; therefore, the
  *	very first upstream gradient is ∂L/∂O.
  *
@@ -64,10 +64,10 @@
  *   is multi-output (L_MULTI_OUT), then we need to find the downstream
  *   gradient of each origin.
  *
- * - Multi-output layer (L_MULTI_OUT) is a copy gate, therefore all it
- *   upstream gradients are added together.  This means that in either,
- *   whether the layer has one edge or multiple edges, we can just produce
- *   one upstream gradient.
+ * - Multi-output layer (L_MULTI_OUT) is a copy gate, therefore all its
+ *   upstream gradients are added together.  This means that, whether the
+ *   layer has one edge or multiple edges, we can just produce one
+ *   upstream gradient.
  */
 static inline tensor_t *
 collect_upstream_grad(layer_t *l)
@@ -146,7 +146,7 @@ nn_backprop(nn_t *nn, layer_t *initial_layer, tensor_t *initial_upstream_grad)
 	 *   may have its own value, therefore:
 	 *
 	 *	1) Backprop operation must be invoked for each link (parent).
-	 *	We also indicate the whether its the first/last edge.
+	 *	We also indicate whether it's the first/last edge.
 	 *
 	 *	2) For each edge (parent), we must provide a separate buffer
 	 *	for the downstream gradients (layer_t::downstream_grads of
@@ -227,7 +227,8 @@ backprop_minibatch(nn_t *nn, dataset_batch_t *batch, layer_t *l)
 	ASSERT(nn_backprop_enabled(nn));  // var caching depends on this
 
 	/*
-	 * Calculate the loss.  Normally will take mean of the mini match.
+	 * Calculate the loss.  Normally, it will take the mean of the
+	 * mini-batch.
 	 *
 	 * The loss gradient (∂L/∂O) becomes the first upstream gradient.
 	 * It is also sometimes called "delta".

@@ -1,10 +1,10 @@
 # Optimizers
 
-Neural network is trained using an algorithm for the stochastic optimization.
+A neural network is trained using an algorithm for stochastic optimization.
 It is the logic that updates the weights during the backpropagation.
-Optimizer is also the place where L2 regularization (sometimes referred to as
-weight decay) is applied.  This pages lists and describes the currently
-available optimizers in the LivNN framework.
+The optimizer is also the place where L2 regularization (sometimes referred
+to as weight decay) is applied.  This page lists and describes the
+currently available optimizers in the LivNN framework.
 
 Notation in the formulas:
 - `W` – the learnable parameters being updated

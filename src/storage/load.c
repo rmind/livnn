@@ -178,7 +178,7 @@ load_blocks(weights_reader_t *ctx)
 	blk_off = 0;
 
 	/*
-	 * Verify that block specs and save the block pointers.
+	 * Verify the block specs and save the block pointers.
 	 */
 	for (unsigned i = 0; i < ctx->nblocks; i++) {
 		float *wp = weights_baseptr + blk_off;

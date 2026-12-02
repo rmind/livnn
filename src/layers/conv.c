@@ -28,11 +28,11 @@
  *
  * - Output feature map - output of the layer, a multi-dimensional tensor.
  *
- * - Kernel - a convolution matrix; may be used used in the context of how
+ * - Kernel - a convolution matrix; may be used in the context of how
  *   the kernel is applied during the convolution operation (size, stride,
  *   padding), but is often used interchangeably with "filter" / "weights".
  *
- * - Filters or weights - a set of convolution matrixes (kernels) and may
+ * - Filters or weights - a set of convolution matrices (kernels) and may
  *   be used in the context of multi-dimensionality and back-propagation.
  *
  * - Receptive field / patch / window - a spatial block, an area of the
@@ -289,8 +289,8 @@ conv_add_bias(tensor_t *t, const unsigned item,
  *
  * Technically, convolution operation is implemented as a mathematical
  * cross-correlation operation (sliding dot product) which measures the
- * similarity between two series / vectors.  Note: convolution operation
- * is commutative and associative.
+ * similarity between two series / vectors.  Note: true convolution
+ * (unlike cross-correlation) is commutative and associative.
  *
  * The elements in spatial block are multiplied against the weights and then
  * summed to produce the elements of the output matrix.
@@ -490,7 +490,7 @@ conv_forward(void *ctx, const layer_iter_t *,
  * essentially equivalent to backpropagation in linear layer i.e. see the
  * linear_backprop() function for explanation.
  *
- * - Derivative of the im2col() in step 2.  It is implemented using the
+ * - Derivative of the im2col() in step 1.  It is implemented using the
  * col2im() function which reverts to the original shape and sums the
  * values of the contributing elements.
  *

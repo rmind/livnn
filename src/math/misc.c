@@ -81,7 +81,7 @@ normal_distribution(float mean, float stddev)
  * distribution within the given range.
  *
  * WARNING: Likely neither the fastest nor the most accurate method,
- * but the historigram looks decent and should be good enough for now.
+ * but the histogram looks decent and should be good enough for now.
  */
 float
 normal_distribution_from_range(float minval, float maxval)

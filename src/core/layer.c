@@ -18,9 +18,9 @@
  *	"Convolutional networks and applications in vision".
  *	https://cseweb.ucsd.edu/~gary/cs200/s12/lecun-iscas-10.pdf
  *
- *	Alex Krizhevsky, Ilya Sutskever, Geoffrey E. Hinton, (2010),
+ *	Alex Krizhevsky, Ilya Sutskever, Geoffrey E. Hinton, (2012),
  *	"ImageNet Classification with Deep Convolutional Neural Networks".
- *	https://sing.stanford.edu/curis-fellowships/rh/vision-dnn.pdf
+ *	https://dl.acm.org/doi/10.5555/2999134.2999257
  */
 
 #include <stdio.h>

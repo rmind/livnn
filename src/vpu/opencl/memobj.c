@@ -62,7 +62,7 @@ gpu_mem_copyin(const void *buf, vpu_addr_t *vm, size_t len)
 }
 
 /*
- * gpu_mem_copyin: copy the memory from GPU memory to the host memory.
+ * gpu_mem_copyout: copy the memory from GPU memory to the host memory.
  *
  * => Blocking operation; will wait for completion.
  */
