@@ -258,7 +258,7 @@ image_transform_complete(image_t *img)
 	new_img = image_transform_getcopy(img);
 
 	// Release the intermediate image.
-	if ((vimg = img->temp_img) == NULL) {
+	if ((vimg = img->temp_img) != NULL) {
 		// Release the vimg.
 		img->temp_img = NULL;
 		g_object_unref(vimg);

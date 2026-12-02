@@ -106,10 +106,10 @@ vpu_opencl_get_devices(deque_t *devs)
 		clGetDeviceIDs(platform, CL_DEVICE_TYPE_ALL,
 		    device_count, devices, NULL);
 
-		for (unsigned j = 0; j < device_count; j++) {
+		for (unsigned m = 0; m < device_count; m++) {
 			vpu_device_t *vdev;
 
-			vdev = opencl_device_create(devices[i], vendor);
+			vdev = opencl_device_create(devices[m], vendor);
 			vdev->num = deque_count(devs);
 			deque_push(devs, vdev);
 		}

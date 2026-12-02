@@ -50,7 +50,7 @@ class LayerType(StrEnum):
     MAX_POOL = "max-pool"
     AVG_POOL = "avg-pool"
     SOFTMAX_CCE_LOSS = "softmax-loss"
-    SIGMOID_BCE_LOSS = "sigmoid-bce-loss",
+    SIGMOID_BCE_LOSS = "sigmoid-bce-loss"
     LOSS = "loss"
 
 

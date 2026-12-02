@@ -337,7 +337,7 @@ nn_train_epochs(nn_t *nn, dataset_t *ds)
 	}
 	if (!nn->loss_grad) {
 		nn_decl_errx(nn, NN_ERR_INVALID,
-		    "there must be a layer with a final (total) a loss "
+		    "there must be a layer with a final (total) loss "
 		    "function in training mode", NULL);
 		goto out;
 	}

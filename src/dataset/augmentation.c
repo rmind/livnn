@@ -158,9 +158,9 @@ image_augment(image_t *img, const dataset_augment_t *spec)
 	}
 
 	if (spec->operations & AU_RND_HSV) {
-		const int hue = random_from_range(-360, 360);
-		const float sat = random_from_range(-1.0, 1.0);
-		const float val = random_from_range(-1.0, 1.0);
+		const int hue = random_from_range(-360, 360) * spec->hue_p;
+		const float sat = random_from_range(-1.0, 1.0) * spec->sat_p;
+		const float val = random_from_range(-1.0, 1.0) * spec->val_p;
 		image_alter_hsv(img, hue, sat, val);
 	}
 

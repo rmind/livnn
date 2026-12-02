@@ -72,7 +72,7 @@ vpu_cpu_impl_register(void)
 	 * Note: this will be called from the vpu_init() constructor,
 	 * just in case we cannot guarantee the constructor order.
 	 */
-	static const vpu_impl_ops_t vpu_opencl_ops = {
+	static const vpu_impl_ops_t vpu_cpu_ops = {
 		.get_devices	= cpu_get_devices,
 		.create		= vpu_cpu_create,
 		.destroy	= vpu_cpu_destroy,
@@ -80,5 +80,5 @@ vpu_cpu_impl_register(void)
 		.sync		= vpu_cpu_sync,
 		.get_errmsg	= vpu_cpu_errmsg,
 	};
-	vpu_register_impl(VPU_CPU, &vpu_opencl_ops);
+	vpu_register_impl(VPU_CPU, &vpu_cpu_ops);
 }
