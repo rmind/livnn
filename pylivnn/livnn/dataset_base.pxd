@@ -26,7 +26,7 @@ cdef extern from "<livnn/dataset.h>":
 
     int dataset_add_item(dataset_t *, const float *, const size_t,
                          const targets_val_t *)
-    void dataset_finish(dataset_t *, unsigned)
+    int dataset_complete(dataset_t *, unsigned)
 
 
 cdef class DatasetBase:

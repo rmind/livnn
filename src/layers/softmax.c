@@ -190,13 +190,21 @@ softmax_compute_loss(void *ctx, tensor_t *scores, const fpnum_t *targets,
 	 */
 	for (unsigned item = 0; item < in->batch_size; item++) {
 		const fpnum_t *x = tensor_map_item(in, item);
-		unsigned target_idx = UINT_MAX;  // diagnostic
+		unsigned target_idx = UINT_MAX;
 
 		// Get the target index (basically, argmax).
 		for (unsigned i = 0; i < blen; i++) {
 			if (targets[item * blen + i] > 0.99) {
 				target_idx = i;
 			}
+		}
+		if (__predict_false(target_idx == UINT_MAX)) {
+			/*
+			 * Not supposed to happen, but return NAN loss if
+			 * the user feeds invalid targets.
+			 */
+			loss = NAN;
+			break;
 		}
 		loss += -x[target_idx] + layer->log_sum_exp[item];
 	}

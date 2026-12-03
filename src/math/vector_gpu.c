@@ -66,8 +66,8 @@ vec_ocl_copy(const vpu_addr_t *vx, vpu_addr_t *vy, size_t n)
 	const vpu_mem_t *xobj = vx->obj;
 	vpu_mem_t *yobj = vy->obj;
 
-	vpu_addr_verify(vx, n);
-	vpu_addr_verify(vy, n);
+	vpu_addr_verify(vx, n * sizeof(float));
+	vpu_addr_verify(vy, n * sizeof(float));
 
 	vcl->cl_errcode = clEnqueueCopyBuffer(vcl->cl_cmdq, xobj->memobj,
 	    yobj->memobj, vx->off, vy->off, n * sizeof(float), 0, NULL, NULL);
@@ -125,8 +125,8 @@ vec_ocl_sum(const vpu_addr_t *vx, size_t n, vpu_addr_t *vr)
 	vpu_mem_t *robj = vr->obj;
 	CLBlastStatusCode code;
 
-	vpu_addr_verify(vx, n);
-	vpu_addr_verify(vr, 1);
+	vpu_addr_verify(vx, n * sizeof(float));
+	vpu_addr_verify(vr, 1 * sizeof(float));
 
 	code = CLBlastSsum(n, robj->memobj, vr->off / sizeof(float),
 	    xobj->memobj, vx->off / sizeof(float), 1, &vcl->cl_cmdq, NULL);
@@ -144,8 +144,8 @@ vec_ocl_max(const vpu_addr_t *vx, size_t n, vpu_addr_t *vr)
 	vpu_mem_t *xobj = vx->obj;
 	vpu_mem_t *robj = vr->obj;
 
-	vpu_addr_verify(vx, n);
-	vpu_addr_verify(vr, 1);
+	vpu_addr_verify(vx, n * sizeof(float));
+	vpu_addr_verify(vr, 1 * sizeof(float));
 
 	vcl->cl_errcode = CLBlastiSmax(n, vr->memobj, vr->off,
 	    xobj->memobj, vx->off / sizeof(float), 1, &vcl->cl_cmdq, NULL);
@@ -189,7 +189,7 @@ vec_ocl_xmultc(vpu_addr_t *vx, size_t n, fpnum_t c)
 	vpu_opencl_t *vcl = vpu_get_opencl();
 	const float alpha = c;
 
-	vpu_addr_verify(vx, n);
+	vpu_addr_verify(vx, n * sizeof(float));
 
 	vcl->cl_errcode = CLBlastSscal(n, alpha, vx->obj->memobj,
 	    vx->off / sizeof(float), 1, &vcl->cl_cmdq, NULL);
@@ -202,8 +202,8 @@ vec_ocl_xmult_addc(vpu_addr_t *vx, const vpu_addr_t *vy,
 	vpu_opencl_t *vcl = vpu_get_opencl();
 	const float alpha = c;
 
-	vpu_addr_verify(vx, n);
-	vpu_addr_verify(vy, n);
+	vpu_addr_verify(vx, n * sizeof(float));
+	vpu_addr_verify(vy, n * sizeof(float));
 
 	vcl->cl_errcode = CLBlastSaxpy(n, alpha,
 	    vy->obj->memobj, vy->off / sizeof(float), 1,

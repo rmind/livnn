@@ -110,8 +110,8 @@ vpu_t *
 vpu_get(vpu_type_t type __unused)
 {
 	ASSERT(type < VPU_TYPE_COUNT);
-	ASSERT(global_vpu->type == type);
 	ASSERT(global_vpu);
+	ASSERT(global_vpu->type == type);
 	return global_vpu;
 }
 
@@ -215,6 +215,9 @@ vpu_mem_addr(vpu_mem_t *vobj)
 	return (vpu_addr_t){ .obj = vobj, .off = 0 };
 }
 
+/*
+ * vpu_mem_addr_at: compute a new address at a given offset in float units.
+ */
 vpu_addr_t
 vpu_mem_addr_at(const vpu_addr_t *vm, size_t n)
 {

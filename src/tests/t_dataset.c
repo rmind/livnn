@@ -52,7 +52,6 @@ dataset_test(unsigned batch_size, unsigned expected_images, unsigned flags)
 	/*
 	 * Add all images.
 	 */
-	dataset_begin(ds);
 	for (i = 0; i < __arraycount(TEST_V); i++) {
 		const targets_val_t tv = {
 			.repr = DS_TARGETS_IDX,
@@ -64,7 +63,7 @@ dataset_test(unsigned batch_size, unsigned expected_images, unsigned flags)
 		ret = dataset_add_item(ds, v, len, &tv);
 		TASSERT(ret == 0);
 	}
-	dataset_finish(ds, flags);
+	dataset_complete(ds, flags);
 
 	/*
 	 * Iterate the tensors and batches, verifying that the returned

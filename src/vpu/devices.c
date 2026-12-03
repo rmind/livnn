@@ -37,7 +37,11 @@ vpu_devlist_get(void)
 		const vpu_impl_ops_t *vpu_impl = vpu_get_impl(i);
 
 		if (vpu_impl && vpu_impl->get_devices) {
-			vpu_impl->get_devices(devlist->devices);
+			/*
+			 * Note: we ignore the error, as failures should
+			 * not prevent other devices from being available.
+			 */
+			(void)vpu_impl->get_devices(devlist->devices);
 		}
 	}
 	return devlist;

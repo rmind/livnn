@@ -82,6 +82,7 @@ vpu_opencl_load(vpu_t *vpu, const char *source, size_t len,
 		goto err;
 	}
 	vpu_prog->program = prog;
+	vpu_prog->nkernels = n;
 
 	/*
 	 * Load the kernels.
@@ -148,7 +149,7 @@ vpu_opencl_run(const vpu_op_t *op, const char *fmt, size_t n, ...)
 		switch(*fmt) {
 		case 'p':  // VPU / GPU memory object.
 			vm = va_arg(ap, vpu_addr_t *);
-			vpu_addr_verify(vm, n);
+			vpu_addr_verify(vm, n * sizeof(float));
 			off = vm->off / sizeof(float);
 
 			err = clSetKernelArg(op->kernel, i++,

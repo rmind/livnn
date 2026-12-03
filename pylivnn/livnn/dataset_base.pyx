@@ -139,5 +139,6 @@ cdef class DatasetBase:
         return self.items
 
     cdef dataset_t *get_obj(self):
-        dataset_finish(self.ds, 0)
+        if dataset_complete(self.ds, 0) == -1:
+            raise MemoryError
         return self.ds

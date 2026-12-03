@@ -54,6 +54,7 @@ nn_create(const nn_spec_t *spec)
 	nn->graph = layer_graph_load(nn, spec->layers, spec->nlayers,
 	    spec->links, spec->nlinks);
 	if (!nn->graph.index_layers) {
+		free(nn);
 		return NULL;
 	}
 	nn->nlayers = deque_count(nn->graph.index_layers);

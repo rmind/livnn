@@ -127,7 +127,7 @@ class BatchNorm(Layer):
         weight_init: Optional[WeightInitID] = None,
     ):
         super().__init__(
-            LayerType.ACTIVATION,
+            LayerType.BATCH_NORM,
             decay=0 if decay is None else decay,
             epsilon=0 if epsilon is None else epsilon,
             force_stats_calc=force_stats_calc,

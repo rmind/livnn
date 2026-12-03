@@ -26,6 +26,21 @@ optimizations for the host CPU.
 For the coding style, please refer to the documentation
 [here](https://github.com/rmind/stdc/blob/master/c_coding_style.md).
 
+## Docker and pylivnn
+
+Instead of setting up all the dependencies, it may be easier to use Docker
+environment:  For the C library:
+```shell
+docker compose build lib
+```
+
+For the Python bindings:
+```shell
+docker compose build pylivnn
+docker-compose run --rm lib bash -i
+$ make tests  # runs pytest in virtualenv
+```
+
 ## Source code organization
 
 * [core](core/) — implements the main high-level components: NN object,

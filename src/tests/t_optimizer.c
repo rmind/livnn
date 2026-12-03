@@ -75,6 +75,7 @@ test_adamw(void)
 		// Use learning_rate = 0.01 for a greater difference.
 		.algo = OPTIM_ADAMW,
 		.learning_rate = 0.01,
+		.adamw.coupled = true,
 	};
 	static const fpnum_t W[] = {
 		-0.5, 0.1, -0.9, -0.2
@@ -227,11 +228,20 @@ test_optim_serialize(void)
 	static const fpnum_t *expected_w[] = { sgd_w, adamw_w };
 
 	for (unsigned i = 0; i < __arraycount(algos); i++) {
-		const optim_spec_t spec = {
+		optim_spec_t spec = {
 			.algo = algos[i],
 			.learning_rate = 0.5,
-			.sgd.momentum = (algos[i] == OPTIM_SGD) ? 0.9 : 0,
 		};
+		switch (spec.algo) {
+		case OPTIM_SGD:
+			spec.sgd.momentum = 0.9;
+			break;
+		case OPTIM_ADAMW:
+			spec.adamw.coupled = true;
+			break;
+		default:
+			abort();
+		}
 		test_optim_algo_serialize(&spec, expected_w[i]);
 	}
 }

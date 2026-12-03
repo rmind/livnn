@@ -420,6 +420,7 @@ get_test_dataset(unsigned batch_size, const tensor_dims_t *dims,
 {
 	dataset_t *ds;
 	tensor_t *t;
+	int ret;
 
 	t = tensor_create(nitems, dims);
 	tensor_copyin(t, v);
@@ -427,7 +428,6 @@ get_test_dataset(unsigned batch_size, const tensor_dims_t *dims,
 	ds = dataset_create(batch_size, dims, target_count);
 	TASSERT(ds);
 
-	dataset_begin(ds);
 	for (unsigned i = 0; i < nitems; i++) {
 		const fpnum_t *v_item = tensor_map_item(t, i);
 		const size_t len = tensor_get_ivolume(t) * sizeof(fpnum_t);
@@ -435,10 +435,11 @@ get_test_dataset(unsigned batch_size, const tensor_dims_t *dims,
 			.repr = DS_TARGETS_VEC,
 			.vec = (const fpnum_t *)tvec + (i * target_count),
 		};
-		int ret = dataset_add_item(ds, v_item, len, &tv);
+		ret = dataset_add_item(ds, v_item, len, &tv);
 		TASSERT(ret == 0);
 	}
-	dataset_finish(ds, 0);
+	ret = dataset_complete(ds, 0);
+	TASSERT(ret == 0);
 	tensor_destroy(t);
 	return ds;
 }

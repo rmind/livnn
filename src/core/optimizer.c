@@ -124,6 +124,7 @@ optimizer_wstate_destroy(const optimizer_t *ctx, weights_t *w)
 	for (unsigned i = 0; i < W_PARAM_COUNT; i++) {
 		if ((state = weights_param_getstate(w, i)) != NULL) {
 			ctx->ops->param_state_destroy(ctx, state);
+			weights_param_setstate(w, i, NULL);
 		}
 	}
 }

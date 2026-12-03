@@ -101,8 +101,10 @@ vpu_opencl_get_devices(deque_t *devs)
 		 */
 		clGetDeviceIDs(platform, CL_DEVICE_TYPE_ALL,
 		    0, NULL, &device_count);
-		devices = calloc(device_count,
-		    sizeof(cl_device_id) * device_count);
+		devices = calloc(device_count, sizeof(cl_device_id));
+		if (devices == NULL) {
+			goto err;
+		}
 		clGetDeviceIDs(platform, CL_DEVICE_TYPE_ALL,
 		    device_count, devices, NULL);
 
@@ -110,12 +112,21 @@ vpu_opencl_get_devices(deque_t *devs)
 			vpu_device_t *vdev;
 
 			vdev = opencl_device_create(devices[m], vendor);
+			if (vdev == NULL) {
+				/*
+				 * The other devices may still be usable.
+				 * Let the caller decide what to do with
+				 * the already added devices.
+				 */
+				free(devices);
+				goto err;
+			}
 			vdev->num = deque_count(devs);
 			deque_push(devs, vdev);
 		}
 		free(devices);
 	}
-	ret = 0;
+	ret = deque_check_error(devs, false) ? -1 : 0;
 err:
 	free(platforms);
 	return ret;

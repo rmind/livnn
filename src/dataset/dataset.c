@@ -81,7 +81,7 @@ dataset_destroy(dataset_t *ds)
 {
 	dataset_batch_t *batch = ds->batches_head;
 
-	dataset_finish(ds, DS_DISCARD_LAST);
+	(void)dataset_complete(ds, DS_DISCARD_LAST);
 	while (batch) {
 		dataset_batch_t *next = batch->next;
 
@@ -143,13 +143,6 @@ dataset_iter_batch(dataset_iter_t *iter)
  * Interface to build the dataset.
  */
 
-void
-dataset_begin(dataset_t *ds __unused)
-{
-	ASSERT(ds->pending_batch == NULL);
-	ASSERT(ds->pending_item == 0);
-}
-
 static inline dataset_batch_t *
 dataset_prepare_batch(dataset_t *ds)
 {
@@ -198,8 +191,8 @@ dataset_insert_batch(dataset_t *ds, dataset_batch_t *batch)
 	ds->nbatches++;
 }
 
-__dso_public void
-dataset_finish(dataset_t *ds, unsigned flags)
+__dso_public int
+dataset_complete(dataset_t *ds, unsigned flags)
 {
 	dataset_batch_t *batch = ds->pending_batch;
 
@@ -210,7 +203,9 @@ dataset_finish(dataset_t *ds, unsigned flags)
 	if (ds->pending_item && (flags & DS_DISCARD_LAST) == 0) {
 		tensor_t *t, *old_t = batch->tensor;
 
-		t = tensor_create(ds->pending_item, &ds->dims);
+		if ((t = tensor_create(ds->pending_item, &ds->dims)) == NULL) {
+			return -1;
+		}
 		tensor_copy_from(t, old_t);
 		batch->tensor = t;
 		tensor_destroy(old_t);
@@ -225,6 +220,7 @@ dataset_finish(dataset_t *ds, unsigned flags)
 	ds->pending_batch = NULL;
 	ds->pending_item = 0;
 	free(batch);
+	return 0;
 }
 
 /*

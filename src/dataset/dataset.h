@@ -55,7 +55,7 @@ const fpnum_t *	dataset_item_targets(const dataset_t *,
 /*
  * Dataset building.
  *
- * All inserts must be wrapped by begin/finish calls.
+ * After the insert, the dataset_complete() function must be called.
  */
 
 typedef enum {
@@ -73,11 +73,9 @@ typedef struct {
 
 #define	DS_DISCARD_LAST		(0x01)	// discard incomplete batch
 
-void	dataset_begin(dataset_t *);
-void	dataset_finish(dataset_t *, unsigned);
-
 int	dataset_add_item(dataset_t *, const fpnum_t *,
 	    const size_t, const targets_val_t *);
+int	dataset_complete(dataset_t *, unsigned);
 
 struct image;
 

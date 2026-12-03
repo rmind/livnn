@@ -75,7 +75,7 @@ class Tensor(TensorBase):
         """
         Assign the given values to the tensor.
         """
-        if isinstance(values, list):
+        if isinstance(values, (list, tuple)):
             values = array("f", self._flatten(values)).tobytes()
         super().assign(values)
 

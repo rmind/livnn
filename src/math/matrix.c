@@ -25,6 +25,10 @@ matrix_create(unsigned rows, unsigned columns)
 	m->rows = rows;
 	m->columns = columns;
 	m->_memobj = vpu_mem_alloc(rows * columns * sizeof(fpnum_t), VPU_RDWR);
+	if (m->_memobj == NULL) {
+		free(m);
+		return NULL;
+	}
 	m->values = vpu_mem_addr(m->_memobj);
 	return m;
 }

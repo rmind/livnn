@@ -72,7 +72,6 @@ adamw_optimizer_init(optimizer_t *ctx)
 	if (spec->adamw.epsilon == 0) {
 		spec->adamw.epsilon = 1e-7;
 	}
-	spec->adamw.coupled = true;
 }
 
 static void *

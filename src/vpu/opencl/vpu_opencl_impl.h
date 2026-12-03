@@ -22,19 +22,20 @@ struct vpu_prog;
 typedef struct vpu_prog vpu_prog_t;
 
 struct vpu_mem {
+	// Memory buffer and size in bytes.
 	cl_mem		memobj;
 	size_t		size;
 };
 
 static inline void
-vpu_addr_verify(const vpu_addr_t *vm, size_t n)
+vpu_addr_verify(const vpu_addr_t *vm, size_t nbytes)
 {
 	const vpu_mem_t *mobj = vm->obj;
 
-	ASSERT(n <= mobj->size);
+	ASSERT(nbytes <= mobj->size);
 	ASSERT((size_t)vm->off < mobj->size);
-	ASSERT((size_t)vm->off + n <= mobj->size);
-	(void)mobj; (void)n;
+	ASSERT((size_t)vm->off + nbytes <= mobj->size);
+	(void)mobj; (void)nbytes;
 }
 
 typedef struct {
