@@ -32,6 +32,8 @@ cleanup(void)
 		rmdir(test_tmpdir);
 		free(test_tmpdir);
 	}
+	tmpfile_count = 0;
+	test_tmpdir = NULL;
 }
 
 char *

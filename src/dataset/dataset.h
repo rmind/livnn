@@ -66,6 +66,13 @@ typedef enum {
 typedef struct {
 	targets_repr_t		repr;
 	union {
+		/*
+		 * The target count is specified for dataset_create().
+		 * Constraints:
+		 *
+		 * - DS_TARGETS_IDX: idndex must not exceed target count.
+		 * - DS_TARGETS_VEC: vector size must equal target count.
+		 */
 		unsigned	idx;
 		const fpnum_t *	vec;
 	};

@@ -257,7 +257,9 @@ dataset_add_item(dataset_t *ds, const fpnum_t *values,
 
 	switch (targets->repr) {
 	case DS_TARGETS_IDX:
-		ASSERT(targets->idx < ds->target_count);
+		if (__predict_false(targets->idx >= ds->target_count)) {
+			return -1;  // guard
+		}
 		tvec[targets->idx] = 1.0;
 		break;
 	case DS_TARGETS_VEC:

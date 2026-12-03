@@ -97,9 +97,9 @@ get_test_nn(void)
 }
 
 static void
-store_load_test(void)
+store_load_test_1(void)
 {
-	const char *tmpfile = get_tmpfile("store_load_test.w");
+	const char *tmpfile = get_tmpfile("store_load_test_1.w");
 	nn_t *nn = get_test_nn();
 	weights_t *w1, *w2;
 	vpu_addr_t w1_v, b1_v, w2_v, b2_v;
@@ -144,10 +144,114 @@ store_load_test(void)
 	nn_destroy(nn);
 }
 
+static void
+store_load_test_2(void)
+{
+	const char *tmpfile = get_tmpfile("store_load_test_2.w");
+	static const weight_init_t ws = {
+		.param_init_func = init_test_weights,
+	};
+	static const layer_spec_t layer_spec[] = {
+		{
+			.type = "linear",
+			.outputs = 2,
+			.weight_init = &ws,
+		},
+	};
+	static const nn_spec_t spec = {
+		.input = {
+			.width = 3,
+			.height = 1,
+			.channels = 1,
+		},
+		.training = {
+			.batch_size = 1,
+			.epochs = 1,
+			.optimizer = {
+				.algo = OPTIM_SGD,
+				.sgd.momentum = 0.9,
+			},
+		},
+		.layers = layer_spec,
+		.nlayers = __arraycount(layer_spec),
+	};
+	static const fpnum_t DW[] = { 10, -20, 10, -20, 10, -20 };
+	static const fpnum_t DB[] = { 300, 400 };
+	static const fpnum_t os[] = {
+		-0.1, 0.2, -0.1, 0.2, -0.1, 0.2, -3.0, -4.0,
+	};
+	static const fpnum_t uw[] = { 0.0, 0.4, 0.2, 0.6, 0.4, 0.8 };
+	static const fpnum_t ub[] = { -2, -2 };
+	size_t os_nbytes;
+	weights_param_t w, b;
+	nn_t *nn0, *nn1;
+	weights_t *dw;
+	void *state;
+	layer_t *l;
+	int ret;
+
+	/*
+	 * Test NN with custom weights and simulated optimizer update.
+	 */
+	nn0 = nn_create(&spec);
+	TASSERT(nn0);
+
+	ret = nn_init(nn0, true);
+	TASSERT(ret == 0);
+
+	l = nn_lookup_layer(nn0, 0);
+	dw = create_weights_aux(DW, sizeof(DW), DB, sizeof(DB), NULL, 0);
+	optimizer_update(nn0->optimizer, dw, l->weights);
+	weights_destroy(dw);
+
+	ret = nn_save(nn0, tmpfile);
+	TASSERT(ret == 0);
+	nn_destroy(nn0);
+
+	/*
+	 * Another NN and load the weights.
+	 */
+	nn1 = nn_create(&spec);
+	TASSERT(nn1);
+
+	ret = nn_init(nn1, true);
+	TASSERT(ret == 0);
+
+	ret = nn_load(nn1, tmpfile);
+	TASSERT(ret == 0);
+
+	/*
+	 * Verify the weights.
+	 */
+	l = nn_lookup_layer(nn1, 0);
+	TASSERT(l->local_grads);
+
+	w = weights_get(l->weights, W_PARAM_0);
+	TASSERT(w.size == __arraycount(uw));
+	TASSERT(validate_vec_eq(&w.values, uw, w.size));
+
+	b = weights_get(l->weights, W_PARAM_1);
+	TASSERT(b.size == __arraycount(ub));
+	TASSERT(validate_vec_eq(&b.values, ub, b.size));
+
+	/*
+	 * Verify the optimizer state.
+	 */
+	os_nbytes = optimizer_wstate_nbytes(nn1->optimizer, l->weights);
+	TASSERT(os_nbytes == sizeof(os));
+
+	state = optimizer_wstate_export(nn1->optimizer, l->weights);
+	TASSERT(state && fpnum_vec_nearly_eq(state, os, __arraycount(os)));
+	free(state);
+
+	nn_destroy(nn1);
+}
+
 int
 main(void)
 {
-	store_load_test();
+	store_load_test_1();
+	store_load_test_2();
 	puts("OK");
 	return 0;
 }

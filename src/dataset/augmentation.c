@@ -106,11 +106,16 @@ image_augment_cutout(image_t *img, const dataset_augment_t *spec)
 
 	for (unsigned i = 0; i < spec->cutout_iterations; i++) {
 		for (unsigned c = 0; c < nmasks; c++) {
-			unsigned w = random_from_range(0, img->width) * s + 1;
-			unsigned h = random_from_range(0, img->height) * s + 1;
-			unsigned x = random_from_range(0, img->width - w);
-			unsigned y = random_from_range(0, img->height - h);
+			unsigned w = random_from_range(1, img->width) * s;
+			unsigned h = random_from_range(1, img->height) * s;
+			unsigned x, y;
 			image_t *mask;
+
+			w = MAX(w, 1);
+			h = MAX(h, 1);
+
+			x = random_from_range(0, img->width - w);
+			y = random_from_range(0, img->height - h);
 
 			if ((mask = image_generate_random(w, h)) != NULL) {
 				image_composite(img, mask, x, y, false);

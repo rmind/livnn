@@ -547,11 +547,13 @@ nn_adj_batchsize(nn_t *nn, const tensor_t *in)
 __dso_public int
 nn_load(nn_t *nn, const char *path)
 {
+	const bool backprop_enabled = nn->backprop_init;
+
 	if (nn->volumes_init) {
 		nn_fini_volumes(nn);
 		ASSERT(!nn->volumes_init);
 	}
-	if (nn_init_volumes(nn) == -1) {
+	if (nn_init(nn, backprop_enabled) == -1) {
 		return -1;
 	}
 	return weights_load_f(nn, path);

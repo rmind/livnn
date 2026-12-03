@@ -15,10 +15,14 @@
 #include <stdarg.h>
 #include <inttypes.h>
 #include <errno.h>
+#include <setjmp.h>
 
 #include <jpeglib.h>
 #include <spng.h>
 #include <vips/vips.h>
+#if defined(error_exit)
+#undef error_exit  // XXX: leak from vips.h
+#endif
 
 #define	_IMAGE_PRIVATE
 #include "tensor.h"
@@ -51,19 +55,43 @@ image_create(unsigned width, unsigned height, unsigned channels)
  * JPEG and PNG decoders.
  */
 
+typedef struct {
+	struct jpeg_error_mgr pub;
+	jmp_buf jmpbuf;
+} jpeg_decode_err_t;
+
+static void
+jpeg_decode_error_exit(j_common_ptr cinfo)
+{
+	jpeg_decode_err_t *err = (jpeg_decode_err_t *)cinfo->err;
+	(*cinfo->err->output_message)(cinfo);
+	longjmp(err->jmpbuf, 1);
+}
+
 static image_t *
 image_decode_jpeg(const void *buf, size_t len)
 {
 	struct jpeg_decompress_struct cinfo;
-	struct jpeg_error_mgr jerr;
 	size_t nchan, off, row_stride;
-	image_t *img;
+	jpeg_decode_err_t jerr;
+	image_t *img = NULL;
 
 	/*
-	 * Initialize the error as well as decompression objects
-	 * and set the memory buffer as a source.
+	 * Initialize the error as well as decompression objects and set
+	 * the memory buffer as a source.
+	 *
+	 * Note: libjpeg's default error handler terminates the process on
+	 * malformed input, so install a custom one.  This is frustrating.
 	 */
-	cinfo.err = jpeg_std_error(&jerr);
+	cinfo.err = jpeg_std_error(&jerr.pub);
+	jerr.pub.error_exit = jpeg_decode_error_exit;
+
+	if (setjmp(jerr.jmpbuf)) {
+		free(img);
+		jpeg_destroy_decompress(&cinfo);
+		return NULL;
+	}
+
 	jpeg_create_decompress(&cinfo);
 	jpeg_mem_src(&cinfo, buf, len);
 
