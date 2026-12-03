@@ -52,7 +52,7 @@ weights_writer_create(nn_t *nn, int fd)
 }
 
 static int
-write_header(weights_writer_t *ctx, size_t nvalues, unsigned nblocks)
+write_header(weights_writer_t *ctx, size_t total_nbytes, unsigned nblocks)
 {
 	weights_hdr_t hdr;
 	size_t blocks_len;
@@ -62,7 +62,7 @@ write_header(weights_writer_t *ctx, size_t nvalues, unsigned nblocks)
 	hdr.ver = LIVNN_ABI_VER;
 
 	blocks_len = nblocks * sizeof(block_spec_t);
-	hdr.data_len = htobe64(blocks_len + (nvalues * sizeof(float)));
+	hdr.data_len = htobe64(blocks_len + total_nbytes);
 	hdr.nblocks = htobe32(nblocks);
 
 	return fs_write(ctx->fd, &hdr, sizeof(weights_hdr_t));
@@ -85,21 +85,26 @@ write_block_spec(const weights_writer_t *ctx, weights_t *wp)
 	return fs_write(ctx->fd, &spec, sizeof(spec));
 }
 
-static inline ssize_t
+static inline size_t
+get_w_block_size(const weights_writer_t *ctx, weights_t *wp)
+{
+	const size_t weights_nbytes = weights_total_size(wp) * sizeof(float);
+	size_t os_nbytes = optimizer_wstate_nbytes(ctx->nn->optimizer, wp);
+	return weights_nbytes + os_nbytes;
+}
+
+static inline int
 write_w_block(const weights_writer_t *ctx, weights_t *wp)
 {
-	size_t off, weights_nbytes, optim_state_nbytes, total_nbytes;
+	const size_t weights_nbytes = weights_total_size(wp) * sizeof(float);
+	size_t off, os_nbytes;
 	float *buf;
-
-	weights_nbytes = weights_total_size(wp) * sizeof(float);
-	optim_state_nbytes = optimizer_wstate_nbytes(ctx->nn->optimizer, wp);
-	total_nbytes = weights_nbytes + optim_state_nbytes;
 
 	/*
 	 * Allocate a separate buffer and cast each value to float,
 	 * to support the possibility of fpnum_t being different precision.
 	 */
-	if ((buf = malloc(total_nbytes)) == NULL) {
+	if ((buf = malloc(weights_nbytes)) == NULL) {
 		return -1;
 	}
 	off = 0;
@@ -118,7 +123,8 @@ write_w_block(const weights_writer_t *ctx, weights_t *wp)
 		vpu_mem_unmap(&p.values, vals);
 	}
 	ASSERT((off * sizeof(float)) == weights_nbytes);
-	if (fs_write(ctx->fd, buf, total_nbytes) == -1) {
+
+	if (fs_write(ctx->fd, buf, weights_nbytes) == -1) {
 		free(buf);
 		return -1;
 	}
@@ -127,21 +133,22 @@ write_w_block(const weights_writer_t *ctx, weights_t *wp)
 	/*
 	 * Write the optimizer state (if any).
 	 */
-	if (optim_state_nbytes) {
+	os_nbytes = optimizer_wstate_nbytes(ctx->nn->optimizer, wp);
+	if (os_nbytes) {
 		void *optim_state;
 
 		if ((optim_state = optimizer_wstate_export(
 		    ctx->nn->optimizer, wp)) == NULL) {
 			return -1;
 		}
-		if (fs_write(ctx->fd, optim_state, optim_state_nbytes) == -1) {
+		if (fs_write(ctx->fd, optim_state, os_nbytes) == -1) {
 			free(optim_state);
 			return -1;
 		}
 		free(optim_state);
 	}
-
-	return total_nbytes;
+	ASSERT(get_w_block_size(ctx, wp) == (weights_nbytes + os_nbytes));
+	return 0;
 }
 
 /*
@@ -150,7 +157,7 @@ write_w_block(const weights_writer_t *ctx, weights_t *wp)
 int
 weights_store(nn_t *nn, int fd)
 {
-	size_t nvalues = 0, nblocks = 0;
+	size_t nbytes = 0, nblocks = 0;
 	weights_writer_t *ctx;
 	weights_t *w;
 
@@ -173,10 +180,10 @@ weights_store(nn_t *nn, int fd)
 		if (deque_push(ctx->weights, w) == -1) {
 			goto err;
 		}
-		nvalues += weights_total_size(w);
+		nbytes += get_w_block_size(ctx, w);
 		nblocks++;
 	}
-	if (write_header(ctx, nvalues, nblocks) == -1) {
+	if (write_header(ctx, nbytes, nblocks) == -1) {
 		goto err;
 	}
 
@@ -202,7 +209,7 @@ weights_store(nn_t *nn, int fd)
 	weights_writer_destroy(ctx);
 	return 0;
 err:
-	nn_decl_err(nn, NN_ERR_SYSTEM, "weights_store: I/O error", NULL);
+	nn_decl_err(nn, NN_ERR_SYSTEM, "%s: I/O error", __func__);
 	weights_writer_destroy(ctx);
 	return -1;
 }

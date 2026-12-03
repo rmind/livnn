@@ -39,6 +39,9 @@
  * sizes) specified by the corresponding spec block.  Spec blocks and the
  * weight blocks are in the same order.
  *
+ * Warning: weights, bias and aux sizes are in units (elements); optimizer
+ * state size is in bytes.
+ *
  * CAUTION: All values must be converted to big-endian for storage.
  */
 
@@ -51,7 +54,7 @@ typedef struct {
 	uint8_t		ver;		// ABI version
 	uint8_t		reserved1;
 
-	// Data length (in bytes), excluding the header.
+	// Data length (in bytes), excluding this header.
 	uint64_t	data_len;
 
 	// The number of blocks representing weights.

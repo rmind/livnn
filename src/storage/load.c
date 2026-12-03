@@ -104,7 +104,7 @@ weights_file_verify(weights_reader_t *ctx)
 	 * Verify the total file length.
 	 */
 	data_len = be64toh(hdr->data_len);
-	if ((sizeof(weights_hdr_t) + data_len) != ctx->file_len) {
+	if (data_len != (ctx->file_len - sizeof(weights_hdr_t))) {
 		goto err;
 	}
 
@@ -122,8 +122,10 @@ err:
 }
 
 /*
- * get_wparam_len: get the size of weights parameter given the layer
- * and parameter IDs.  The size is in elements rather than bytes.
+ * get_wparam_len: get the size of weights from the on-disk block spec,
+ * given the block and parameter IDs.
+ *
+ * => In units / elements.
  */
 static inline ssize_t
 get_wparam_len(const weights_reader_t *ctx, const unsigned i, weights_id_t p)
@@ -134,6 +136,12 @@ get_wparam_len(const weights_reader_t *ctx, const unsigned i, weights_id_t p)
 	return (i < ctx->nblocks) ? (ssize_t)be64toh(p_sizes[p]) : -1;
 }
 
+/*
+ * get_optim_state_nbytes: get the optimizer state size (in bytes) from
+ * the on-disk block spec, given the block ID.
+ *
+ * => In bytes;
+ */
 static inline ssize_t
 get_optim_state_nbytes(const weights_reader_t *ctx, const unsigned i)
 {
@@ -145,25 +153,45 @@ get_optim_state_nbytes(const weights_reader_t *ctx, const unsigned i)
 }
 
 /*
- * get_weights_total_len: get the total length (in elements) of all params.
+ * get_w_block_size: get the total on-disk size of all parameters and
+ * the optimizer state.
+ *
+ * => In bytes.
  */
-static inline size_t
-get_weights_total_len(const weights_reader_t *ctx, const unsigned i)
+static size_t
+get_w_block_size(const weights_reader_t *ctx, const unsigned i)
 {
-	size_t len = 0;
+	size_t total_nbytes = 0;
+
+	ASSERT(i < ctx->nblocks);
 
 	for (unsigned p = 0; p < W_PARAM_COUNT; p++) {
-		len += get_wparam_len(ctx, i, p);
+		size_t nbytes = get_wparam_len(ctx, i, p);
+		total_nbytes += nbytes * sizeof(float);
 	}
-	return len;
+	total_nbytes += get_optim_state_nbytes(ctx, i);
+
+	return total_nbytes;
+}
+
+/*
+ * get_expected_w_block_size: the total expected size of all parameters
+ * and the optimizer state for the specified network.
+ */
+static size_t
+get_expected_w_block_size(nn_t *nn, weights_t *wp)
+{
+	const size_t weights_nbytes = weights_total_size(wp) * sizeof(float);
+	size_t os_nbytes = optimizer_wstate_nbytes(nn->optimizer, wp);
+	return weights_nbytes + os_nbytes;
 }
 
 static int
-load_blocks(weights_reader_t *ctx)
+load_blockpoints(weights_reader_t *ctx)
 {
 	const weights_hdr_t *hdr = ctx->baseptr;
 	size_t blk_off, blocks_len, data_len;
-	float *weights_baseptr;
+	uintptr_t weights_baseptr;
 
 	/*
 	 * Save the number of blocks.
@@ -174,21 +202,22 @@ load_blocks(weights_reader_t *ctx)
 	 * Get the pointer to the first (base) block of weights.
 	 */
 	blocks_len = ctx->nblocks * sizeof(block_spec_t);
-	weights_baseptr = (void *)((uintptr_t)((hdr + 1)) + blocks_len);
+	weights_baseptr = (uintptr_t)hdr + sizeof(weights_hdr_t) + blocks_len;
 	blk_off = 0;
 
 	/*
-	 * Verify the block specs and save the block pointers.
+	 * Save the pointers to the start of the weights (the data section)
+	 * for each block.
 	 */
 	for (unsigned i = 0; i < ctx->nblocks; i++) {
-		float *wp = weights_baseptr + blk_off;
+		float *wp = (void *)(weights_baseptr + blk_off);
 
 		if (deque_push(ctx->weights, wp) == -1) {
 			return -1;
 		}
-		blk_off += get_weights_total_len(ctx, i);
+		blk_off += get_w_block_size(ctx, i);
 	}
-	data_len = blocks_len + (blk_off * sizeof(float));
+	data_len = blocks_len + blk_off;
 	if (be64toh(hdr->data_len) != data_len) {
 		nn_decl_errx(ctx->nn, NN_ERR_FATAL,
 		    "corrupted weights file", NULL);
@@ -201,8 +230,10 @@ static int
 load_weights(const weights_reader_t *ctx, const unsigned blk, weights_t *wp)
 {
 	const float *buf = deque_get(ctx->weights, blk);
-	size_t off = 0;
+	const size_t w_block_size = get_w_block_size(ctx, blk);
+	size_t os_nbytes, off;
 
+	off = 0;
 	for (unsigned pid = 0; pid < W_PARAM_COUNT; pid++) {
 		const size_t p_size = get_wparam_len(ctx, blk, pid);
 		weights_param_t p = weights_get(wp, pid);
@@ -227,7 +258,12 @@ load_weights(const weights_reader_t *ctx, const unsigned blk, weights_t *wp)
 		 * Load the values, from float to fpnum_t.  Note: we support
 		 * the possibility of fpnum_t being different precision.
 		 */
-		vals = vpu_mem_map(&p.values, VPU_WRONLY);
+		if ((vals = vpu_mem_map(&p.values, VPU_WRONLY)) == NULL) {
+			nn_decl_errx(ctx->nn, NN_ERR_FATAL,
+			    "could not memory-map the weights for writing "
+			    "(no device support?)", NULL);
+			return -1;
+		}
 		for (size_t i = 0; i < p.size; i++) {
 			vals[i] = (fpnum_t)buf[off++];
 		}
@@ -235,12 +271,29 @@ load_weights(const weights_reader_t *ctx, const unsigned blk, weights_t *wp)
 	}
 
 	/*
-	 * Load the optimizer state (for the parameter set), if any.
+	 * Verify and load the optimizer state (for the parameter set)
 	 */
-	if (get_optim_state_nbytes(ctx, blk)) {
-		const size_t state_start = get_weights_total_len(ctx, blk);
-		const void *state = (void *)((uintptr_t)buf + state_start);
+	os_nbytes = optimizer_wstate_nbytes(ctx->nn->optimizer, wp);
+	if (os_nbytes != (size_t)get_optim_state_nbytes(ctx, blk)) {
+		nn_decl_errx(ctx->nn, NN_ERR_FATAL,
+		    "the on-disk optimizer state size mismatches the "
+		    "optimizer configured for the NN", NULL);
+		return -1;
+	}
+	ASSERT((w_block_size - os_nbytes) == (off * sizeof(float)));
+	if (os_nbytes) {
+		const void *state = &buf[off];
 		optimizer_wstate_import(ctx->nn->optimizer, wp, state);
+	}
+
+	/*
+	 * An extra diagnostic guard.
+	 */
+	if (w_block_size != get_expected_w_block_size(ctx->nn, wp)) {
+		nn_decl_errx(ctx->nn, NN_ERR_FATAL,
+		    "the weights block size (index %u) and the NN "
+		    "specification mismatch", blk, NULL);
+		return -1;
 	}
 	return 0;
 }
@@ -258,7 +311,7 @@ weights_load(nn_t *nn, int fd)
 	if ((ctx = weights_reader_create(nn, fd)) == NULL) {
 		return ret;
 	}
-	if (weights_file_verify(ctx) == -1 || load_blocks(ctx) == -1) {
+	if (weights_file_verify(ctx) == -1 || load_blockpoints(ctx) == -1) {
 		goto err;
 	}
 

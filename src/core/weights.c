@@ -123,7 +123,9 @@ weights_destroy(weights_t *w)
 }
 
 /*
- * weights_total_size: total size of all parameters (including W_PARAM_AUX).
+ * weights_total_size: total size of all parameters (including W_PARAM_AUX)
+ * in units (rather than bytes).
+ *
  * Note: this does not include the accumulator buffer.
  */
 size_t
