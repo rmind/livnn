@@ -267,6 +267,7 @@ mini_batch_variance(bn_layer_t *layer, tensor_t *in,
 	const tensor_dims_t *dims = &in->dims;
 	const size_t cvol = tensor_get_cvolume(in);
 	const size_t n = in->batch_size * cvol;
+	const size_t ma_n = MAX(n - 1, 1);
 	vpu_addr_t tmp = vpu_mem_addr(layer->tmp_vars);
 	vpu_addr_t vsum = vpu_mem_addr_at(&tmp, 1);
 
@@ -301,8 +302,10 @@ mini_batch_variance(bn_layer_t *layer, tensor_t *in,
 		 *
 		 * Update the moving average; we are using unbiased
 		 * variance here i.e. dividing by n - 1 rather than n.
+		 * However, for an edge case where the entire volume
+		 * is 1, then we use biased variance.
 		 */
-		mavg_var[c] = ((sqsum / (n - 1)) * layer->decay) +
+		mavg_var[c] = ((sqsum / ma_n) * layer->decay) +
 		    mavg_var[c] * (1.0 - layer->decay);
 	}
 	return var;
