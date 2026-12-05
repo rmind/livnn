@@ -54,9 +54,6 @@ typedef struct {
 
 	nn_t *		nn;
 	struct {
-		/* Buffer for the input copy. */
-		tensor_t *	x_buf;
-
 		/* Variables saved for backpropagation. */
 		tensor_t *	in;
 		weights_t *	w;
@@ -65,9 +62,6 @@ typedef struct {
 
 #define	W_PARAM_GAMMA	W_PARAM_0
 #define	W_PARAM_BETA	W_PARAM_1
-
-static int	batch_norm_init_backprop(void *, unsigned,
-    const tensor_dims_t *in, tensor_dims_t *);
 
 static void *
 batch_norm_create(nn_t *nn, const layer_spec_t *spec)
@@ -91,9 +85,6 @@ batch_norm_destroy(void *ctx)
 
 	if (layer->tmp_vars) {
 		vpu_mem_free(layer->tmp_vars);
-	}
-	if (layer->backprop.x_buf) {
-		tensor_destroy(layer->backprop.x_buf);
 	}
 	free(layer->variance);
 	free(layer->mean);
@@ -119,7 +110,7 @@ batch_norm_calc_params(const void *, const tensor_dims_t *in)
 }
 
 static int
-batch_norm_init(void *ctx, unsigned batch_size,
+batch_norm_init(void *ctx, unsigned,
     const tensor_dims_t *in, tensor_dims_t *out)
 {
 	bn_layer_t *layer = ctx;
@@ -143,35 +134,10 @@ batch_norm_init(void *ctx, unsigned batch_size,
 	if (layer->variance == NULL) {
 		goto err;
 	}
-
-	// Forcing the stat calculations requires buffers used in backprop.
-	if (layer->force_stats_calc && batch_norm_init_backprop(ctx,
-	    batch_size, in, out) == -1) {
-		goto err;
-	}
 	return 0;
 err:
 	// Note: let batch_norm_destroy() free any allocated memory.
 	return -1;
-}
-
-static int
-batch_norm_init_backprop(void *ctx, unsigned batch_size,
-    const tensor_dims_t *in, tensor_dims_t *)
-{
-	bn_layer_t *layer = ctx;
-
-	if (layer->backprop.x_buf) {
-		// Nothing to do: already allocated from batch_norm_init().
-		ASSERT(layer->force_stats_calc);
-		return 0;
-	}
-
-	layer->backprop.x_buf = tensor_create(batch_size, in);
-	if (layer->backprop.x_buf == NULL) {
-		return -1;
-	}
-	return 0;
 }
 
 static inline fpnum_t *
@@ -258,10 +224,9 @@ mini_batch_mean(bn_layer_t *layer, tensor_t *in, weights_t *w)
 }
 
 static inline fpnum_t *
-mini_batch_variance(bn_layer_t *layer, tensor_t *in,
+mini_batch_variance(bn_layer_t *layer, tensor_t *in, tensor_t *out,
     const fpnum_t * restrict mean, weights_t *w)
 {
-	tensor_t *x_buf = layer->backprop.x_buf;
 	fpnum_t *var = layer->variance;
 	fpnum_t *mavg_var = get_mavg_variance(w);
 	const tensor_dims_t *dims = &in->dims;
@@ -272,7 +237,7 @@ mini_batch_variance(bn_layer_t *layer, tensor_t *in,
 	vpu_addr_t vsum = vpu_mem_addr_at(&tmp, 1);
 
 	ASSERT(n > 0);
-	ASSERT(tensor_eq_dims(dims, &x_buf->dims));
+	ASSERT(tensor_eq_dims(dims, &out->dims));
 
 	for (unsigned c = 0; c < dims->nchan; c++) {
 		fpnum_t sqsum;
@@ -281,11 +246,13 @@ mini_batch_variance(bn_layer_t *layer, tensor_t *in,
 		 * Calculate per-channel variance:
 		 *
 		 *	σ²ⱼ = 1/n * ∑ (xᵢⱼ - μⱼ)²
+		 *
+		 * Note: we (ab)use the output tensor as a temporary buffer.
 		 */
 		vec_init(&vsum, 0, 1);
 		for (unsigned item = 0; item < in->batch_size; item++) {
 			const vpu_addr_t x = tensor_get_chan(in, item, c);
-			vpu_addr_t x_c = tensor_get_chan(x_buf, item, c);
+			vpu_addr_t x_c = tensor_get_chan(out, item, c);
 
 			vec_copy(&x, &x_c, cvol);
 			vec_xaddc(&x_c, cvol, -mean[c]);  // x -= μ
@@ -343,7 +310,7 @@ batch_norm_forward(void *ctx, const layer_iter_t *,
 	 */
 	if (nn_backprop_enabled(layer->nn) || layer->force_stats_calc) {
 		mean = mini_batch_mean(layer, in, w);
-		var = mini_batch_variance(layer, in, mean, w);
+		var = mini_batch_variance(layer, in, out, mean, w);
 		vpu_sync();
 	} else {
 		/* Use the learned mean/variance. */
@@ -535,7 +502,6 @@ batch_norm_layer_register(void)
 		.create = batch_norm_create,
 		.destroy = batch_norm_destroy,
 		.init = batch_norm_init,
-		.init_back_prop = batch_norm_init_backprop,
 		.calc_params = batch_norm_calc_params,
 		.init_params = batch_norm_init_params,
 		.forw_prop = batch_norm_forward,
