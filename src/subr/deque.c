@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022, 2025 Mindaugas Rasiukevicius <rmind at noxt eu>
+ * Copyright (c) 2022-2026 Mindaugas Rasiukevicius <rmind at noxt eu>
  * All rights reserved.
  *
  * Use is subject to license terms, as specified in the LICENSE file.
@@ -134,18 +134,31 @@ deque_push(deque_t *dq, void *elm)
 	return 0;
 }
 
+static inline unsigned
+index_to_slot(const deque_t *dq, const unsigned i)
+{
+	unsigned slot = dq->start + i;
+
+	ASSERT(i < dq->count);
+
+	if (slot >= dq->capacity) {
+		slot -= dq->capacity;
+	}
+	return slot;
+}
+
 void *
 deque_get(deque_t *dq, unsigned i)
 {
-	ASSERT(i < dq->count);
-	return dq->elements[dq->start + i];
+	const unsigned slot = index_to_slot(dq, i);
+	return dq->elements[slot];
 }
 
 void
 deque_set(deque_t *dq, unsigned i, void *val)
 {
-	ASSERT(i < dq->count);
-	dq->elements[dq->start + i] = val;
+	const unsigned slot = index_to_slot(dq, i);
+	dq->elements[slot] = val;
 }
 
 void *

@@ -9,7 +9,7 @@
 #include "utils.h"
 
 static void
-run_tests(void)
+deque_tests(void)
 {
 	deque_t * dq;
 	uintptr_t pval;
@@ -79,10 +79,48 @@ run_tests(void)
 	deque_destroy(dq);
 }
 
+static void
+deque_wraparond_test(void)
+{
+	const unsigned expected_values[] = { 2, 3, 4, 5 };
+	deque_t * dq;
+	uintptr_t pval;
+	int ret;
+
+	dq = deque_create(4);
+	assert(dq);
+
+	for (unsigned i = 1; i <= 4; i++) {
+		ret = deque_push(dq, (void *)(uintptr_t)i);
+		assert(ret == 0);
+	}
+
+	/*
+	 * Trigger a wrap around.
+	 */
+	pval = (uintptr_t)deque_pop_front(dq);
+	assert(pval == 1);
+
+	ret = deque_push(dq, (void *)(uintptr_t)5);
+	assert(ret == 0);
+
+	assert(deque_count(dq) == 4);
+
+	/*
+	 * Check that deque_get() handles non-contiguous list correctly.
+	 */
+	for (unsigned i = 0; i < 4; i++) {
+		pval = (uintptr_t)deque_get(dq, i);
+		assert(pval == (uintptr_t)expected_values[i]);
+	}
+	deque_destroy(dq);
+}
+
 int
 main(void)
 {
-	run_tests();
+	deque_tests();
+	deque_wraparond_test();
 	puts("OK");
 	return 0;
 }
