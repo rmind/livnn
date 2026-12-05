@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025 Mindaugas Rasiukevicius <rmind at noxt eu>
+ * Copyright (c) 2025-2026 Mindaugas Rasiukevicius <rmind at noxt eu>
  * All rights reserved.
  *
  * Use is subject to license terms, as specified in the LICENSE file.
@@ -59,14 +59,14 @@ typedef struct {
 
 		/* Variables saved for backpropagation. */
 		tensor_t *	in;
-		tensor_t *	x_norm;
+		weights_t *	w;
 	} backprop;
 } bn_layer_t;
 
 #define	W_PARAM_GAMMA	W_PARAM_0
 #define	W_PARAM_BETA	W_PARAM_1
 
-static int	batch_norm_init_back_prop(void *, unsigned,
+static int	batch_norm_init_backprop(void *, unsigned,
     const tensor_dims_t *in, tensor_dims_t *);
 
 static void *
@@ -145,7 +145,7 @@ batch_norm_init(void *ctx, unsigned batch_size,
 	}
 
 	// Forcing the stat calculations requires buffers used in backprop.
-	if (layer->force_stats_calc && batch_norm_init_back_prop(ctx,
+	if (layer->force_stats_calc && batch_norm_init_backprop(ctx,
 	    batch_size, in, out) == -1) {
 		goto err;
 	}
@@ -156,7 +156,7 @@ err:
 }
 
 static int
-batch_norm_init_back_prop(void *ctx, unsigned batch_size,
+batch_norm_init_backprop(void *ctx, unsigned batch_size,
     const tensor_dims_t *in, tensor_dims_t *)
 {
 	bn_layer_t *layer = ctx;
@@ -197,7 +197,7 @@ batch_norm_init_params(const void *, weights_t *w)
 	const size_t n = mavg.size / 2;
 
 	/*
-	 * Initialize gamma to 1 and beta to 0.
+	 * Initialize gamma (γ) to 1 and beta (β) to 0.
 	 */
 	vec_init(&gamma.values, 1, gamma.size);
 	vec_init(&beta.values, 0, beta.size);
@@ -332,7 +332,7 @@ batch_norm_forward(void *ctx, const layer_iter_t *,
 	 * Formulas from Algorithm 1 in page 3.
 	 *
 	 * Note on terminology here:
-	 * - "Feature map": a single input matrix of size height x width.
+	 * - "Feature map": a single input matrix of size H x W.
 	 * - "Spatial location": a single point (x, y) within the input matrix.
 	 *
 	 * Therefore, the "effective mini-batch" is over a batch of input
@@ -376,43 +376,57 @@ batch_norm_forward(void *ctx, const layer_iter_t *,
 		}
 		vpu_flush();
 	}
-	layer->backprop.x_norm = out;
+
+	if (nn_backprop_enabled(layer->nn)) {
+		/* Save the inputs for backpropagation. */
+		layer->backprop.in = in;
+		layer->backprop.w = w;
+	}
 	return 0;
 }
 
 static inline void
 mini_batch_backprop(bn_layer_t *layer, const unsigned c,
-    tensor_t *upstream_grad, tensor_t *temp_buf,
+    tensor_t *upstream_grad, tensor_t *downstream_grad_buf,
     vpu_addr_t *dgamma_c, vpu_addr_t *dbeta_c)
 {
-	tensor_t *out = layer->backprop.x_norm;
+	tensor_t *x = layer->backprop.in, *x_norm_buf = downstream_grad_buf;
 	const size_t cvol = tensor_get_cvolume(upstream_grad);
+	fpnum_t inv_stddev = 1.0 / sqrtf(layer->variance[c] + layer->epsilon);
+	const fpnum_t mean = layer->mean[c];
 	vpu_addr_t tmp = vpu_mem_addr(layer->tmp_vars);
 
 	/*
+	 * We will (ab)use the downstream gradient tensor as a temporary
+	 * buffer to compute x̂ and then the gradient.
+	 */
+	ASSERT(tensor_eq_dims(&x->dims, &x_norm_buf->dims));
+
+	/*
 	 * Calculating the derivatives of gamma and beta.
+	 * Formulas from Ioffe & Szegedy (2015), p. 4.
 	 *
 	 * The dgamma and dbeta must have been already initialized to zero.
 	 */
 	for (unsigned item = 0; item < upstream_grad->batch_size; item++) {
+		vpu_addr_t xc = tensor_get_chan(x, item, c);
 		vpu_addr_t dl = tensor_get_chan(upstream_grad, item, c);
-		vpu_addr_t xnorm = tensor_get_chan(out, item, c);
-		vpu_addr_t dl_xn = tensor_get_chan(temp_buf, item, c);
+		vpu_addr_t x_norm = tensor_get_chan(x_norm_buf, item, c);
 
 		/*
-		 * WARNING: We (ab)use the downstream gradient tensor as a
-		 * temporary buffer: 1) it has the same shape; 2) we will
-		 * overwrite it later in batch_norm_backprop().
+		 * Recompute x̂.
 		 */
-		ASSERT(tensor_eq_dims(&out->dims, &temp_buf->dims));
+		vec_copy(&xc, &x_norm, cvol);
+		vec_xaddc(&x_norm, cvol, -mean);
+		vec_xmultc(&x_norm, cvol, inv_stddev);
 
 		/*
-		 *   ∂L      b   (       ∂L  )
-		 *  ————  =  ∑   ( Oᵢ * ———— )
-		 *  ∂γ_c    i=0  (      ∂O_c )
+		 *   ∂L      b   (      ∂L  )
+		 *  ————  =  ∑   ( x̂_c ———— )
+		 *  ∂γ_c    i=0  (     ∂O_c )
 		 */
-		vec_mult(&dl, &xnorm, &dl_xn, cvol);
-		vec_sum(&dl_xn, cvol, &tmp);
+		vec_xmult(&x_norm, &dl, cvol);
+		vec_sum(&x_norm, cvol, &tmp);
 		vec_xadd(dgamma_c, &tmp, 1);
 
 		/*
@@ -430,62 +444,80 @@ batch_norm_backprop(void *ctx, const layer_iter_t *,
     tensor_t *upstream_grad, tensor_t *downstream_grad, weights_t *grads)
 {
 	bn_layer_t *layer = ctx;
-	tensor_t *x_norm = layer->backprop.x_norm;
+	tensor_t *x = layer->backprop.in;
+	fpnum_t *gamma = weights_map_values(layer->backprop.w, W_PARAM_GAMMA);
 	vpu_addr_t dgamma = weights_get_values(grads, W_PARAM_GAMMA);
 	vpu_addr_t dbeta = weights_get_values(grads, W_PARAM_BETA);
 	const unsigned nchan = upstream_grad->dims.nchan;
 	const size_t cvol = tensor_get_cvolume(upstream_grad);
 	const size_t batch_size = upstream_grad->batch_size;
-	const size_t n = batch_size * cvol;
-
-	ASSERT(tensor_eq_dims(&upstream_grad->dims, &x_norm->dims));
+	const size_t m = batch_size * cvol;
 
 	/*
 	 * Derivatives are defined in Ioffe & Szegedy (2015), page 4.
 	 * In practice, we use a faster simplification.
 	 */
-	for (unsigned c = 0; c < nchan; c++) {
-		vpu_addr_t vdgamma_c = vpu_mem_addr_at(&dgamma, c);
-		vpu_addr_t vdbeta_c = vpu_mem_addr_at(&dbeta, c);
+	for (unsigned chan = 0; chan < nchan; chan++) {
+		vpu_addr_t vdgamma_c = vpu_mem_addr_at(&dgamma, chan);
+		vpu_addr_t vdbeta_c = vpu_mem_addr_at(&dbeta, chan);
 		fpnum_t dgamma_c, dbeta_c;
 
 		/*
 		 * Calculating ∂L/∂γ and ∂L/∂β.
 		 */
-		mini_batch_backprop(layer, c, upstream_grad,
+		mini_batch_backprop(layer, chan, upstream_grad,
 		    downstream_grad, &vdgamma_c, &vdbeta_c);
 		vpu_mem_copyout(&vdgamma_c, &dgamma_c, sizeof(float));
 		vpu_mem_copyout(&vdbeta_c, &dbeta_c, sizeof(float));
+		vpu_sync();
 
 		/*
 		 * Calculating ∂L/∂X.
 		 *
-		 *  ∂L    ( ∂L     ( ∂L )     ( ∂L      )      )
-		 *  ——  = ( —— - μ ( —— ) - μ ( ——  * O ) * O) ) / σ
-		 *  ∂X    ( ∂O     ( ∂O )     ( ∂O      )      )
+		 * Reference formula provided Santurkar et al (2018),
+		 * Appendix C.1, Fact C.1 (page 19).  The following formula
+		 * is converted to the notation used in this code and with
+		 * the relevant expressions in the last two terms substituted
+		 * with ∂L/∂γ and ∂L/∂β to illustrate how these derivatives
+		 * get reused to simplify the calculation.
 		 *
-		 * Therefore:
+		 *   ∂L      γ   (   ( ∂L )      ∂L           ∂L  )
+		 *   ——  =  ———  ( m ( —— )  -  ————  -  x̂_c ———— )
+		 *   ∂X     m σ  (   ( ∂O )     ∂β_c         ∂γ_c )
 		 *
-		 *	dx[i] = dl[i] - mean_dl - mean_dl_xnorm * xn[i]
-		 *	dx[i] = dx[i] / stddev;
+		 * Using the local variables for the notation (and with σ
+		 * substituted for inverse std. dev.):
+		 *
+		 *   x_norm = (x - mean) * inv_stddev
+		 *   dx = (gamma * inv_stddev / m) *
+		 *        (m * dl - dbeta - x_norm * dgamma)
 		 */
-		const fpnum_t var = layer->variance[c];
+		const fpnum_t var = layer->variance[chan];
 		const fpnum_t inv_stddev = 1.0 / sqrtf(var + layer->epsilon);
-		const fpnum_t mean_dl_xnorm = dgamma_c / n;
-		const fpnum_t mean_dl = dbeta_c / n;
+		const fpnum_t a = gamma[chan] * inv_stddev;
+		const fpnum_t a1m = a / m;
+		const fpnum_t b = a1m * inv_stddev * dgamma_c;
+		const fpnum_t c = a1m * dbeta_c - b * layer->mean[chan];
 
+		/*
+		 * With the introduced scalars, dx can now be computed as:
+		 *
+		 *   dx = a * dl - a1m * dbeta − b(x - mean)
+		 *      = a * dl - a1m * dbeta − b * x + b * mean
+		 *      = a * dl - b * x - (a1m * dbeta - b * mean)
+		 *      = a * dl - b * x - c
+		 */
 		for (unsigned item = 0; item < batch_size; item++) {
+			const vpu_addr_t xc = tensor_get_chan(x, item, chan);
 			const vpu_addr_t dl = tensor_get_chan(
-			    upstream_grad, item, c);
-			const vpu_addr_t xn = tensor_get_chan(
-			    x_norm, item, c);
+			    upstream_grad, item, chan);
 			vpu_addr_t dx = tensor_get_chan(
-			    downstream_grad, item, c);
+			    downstream_grad, item, chan);
 
 			vec_copy(&dl, &dx, cvol);
-			vec_xaddc(&dx, cvol, -mean_dl);
-			vec_xmult_addc(&dx, &xn, cvol, -mean_dl_xnorm);
-			vec_xmultc(&dx, cvol, inv_stddev);
+			vec_xmultc(&dx, cvol, a);
+			vec_xmult_addc(&dx, &xc, cvol, -b);
+			vec_xaddc(&dx, cvol, -c);
 		}
 		vpu_flush();
 	}
@@ -500,7 +532,7 @@ batch_norm_layer_register(void)
 		.create = batch_norm_create,
 		.destroy = batch_norm_destroy,
 		.init = batch_norm_init,
-		.init_back_prop = batch_norm_init_back_prop,
+		.init_back_prop = batch_norm_init_backprop,
 		.calc_params = batch_norm_calc_params,
 		.init_params = batch_norm_init_params,
 		.forw_prop = batch_norm_forward,

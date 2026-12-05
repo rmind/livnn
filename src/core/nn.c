@@ -388,12 +388,6 @@ nn_init_weights(nn_t *nn)
 		if ((w = l->weights) == NULL) {
 			continue;
 		}
-		if (!ws) {
-			nn_decl_errx(nn, NN_ERR_INVALID,
-			    "layer %u (`%s') has no weights "
-			    "initialization set", l->index, l->spec->label);
-			goto err;
-		}
 
 		/*
 		 * Initialize the weights; preference order:
@@ -402,14 +396,23 @@ nn_init_weights(nn_t *nn)
 		 *	2) Function provided by the layer itself.
 		 *	3) Standard initialization functions.
 		 */
-		if (ws->param_init_func) {
+		if (ws && ws->param_init_func) {
 			ws->param_init_func(w);
-		} else if (ops->init_params) {
+			continue;
+		}
+		if (ops->init_params) {
 			ops->init_params(l->ctx, w);
-		} else {
+			continue;
+		}
+		if (ws) {
 			weights_std_init(w, ws->param_init,
 			    in, &l->output->dims);
+			continue;
 		}
+		nn_decl_errx(nn, NN_ERR_INVALID,
+		    "layer %u (`%s') has no weights "
+		    "initialization set", l->index, l->spec->label);
+		goto err;
 	}
 	layer_iter_destroy(iter);
 	nn->weights_init = true;

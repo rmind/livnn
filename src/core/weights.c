@@ -156,6 +156,18 @@ weights_get_values(weights_t *w, weights_id_t i)
 	return w->params[i].values;
 }
 
+/*
+ * weights_copyout: copy out the weights (all parameters).  The output
+ * vector size must be at least weights_total_size() * sizeof(fpnum_t).
+ */
+void
+weights_copyout(weights_t *w, fpnum_t *v)
+{
+	vpu_addr_t vw = vpu_mem_addr(w->memobj);
+	const size_t nbytes = weights_total_size(w) * sizeof(fpnum_t);
+	vpu_mem_copyout(&vw, v, nbytes);
+}
+
 fpnum_t *
 weights_map_values(weights_t *w, weights_id_t i)
 {
