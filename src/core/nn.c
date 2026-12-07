@@ -70,6 +70,8 @@ nn_destroy(nn_t *nn)
 	nn_fini_volumes(nn);
 	layer_graph_destroy(&nn->graph);
 	free(nn->errmsg);
+
+	memset(nn, 0, sizeof(nn_t));  // diagnostic
 	free(nn);
 }
 
@@ -588,6 +590,12 @@ nn_feed_forward(nn_t *nn, layer_t *input_layer, tensor_t *in)
 	if (!nn->volumes_init || nn->nlayers == 0) {
 		nn_decl_errx(nn, NN_ERR_INVALID,
 		    "NN is not initialized", NULL);
+		return -1;
+	}
+	if (in->batch_size != nn->batch_size) {
+		nn_decl_errx(nn, NN_ERR_INVALID,
+		    "input tensor batch size and NN batch size mismatch",
+		    NULL);
 		return -1;
 	}
 #if 0 // FIXME

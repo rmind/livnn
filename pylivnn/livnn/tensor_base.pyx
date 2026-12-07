@@ -42,7 +42,7 @@ cdef class TensorBase:
         const size_t n
     ):
         """
-        Create a tensor object using a given memory block.
+        Create a tensor object using a C memory buffer.
         """
 
         cdef TensorBase self = TensorBase .__new__(cls)
@@ -62,7 +62,7 @@ cdef class TensorBase:
     @classmethod
     def from_bytes(cls, tuple shape, const unsigned char[::1] buf) -> TensorBase:
         """
-        Create a tensor object from the given memory buffer.
+        Create a tensor object from a Python memory object.
         """
 
         if not isinstance(shape, tuple):

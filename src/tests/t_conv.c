@@ -19,7 +19,7 @@ static void
 conv_basic_test(void)
 {
 	// Input image (matrix)
-	static const fpnum_t m[5][5] = {
+	static const fpnum_t x[5][5] = {
 		{ 1, 1, 1, 1, 1 },
 		{ 1, 4, 4, 4, 1 },
 		{ 1, 2, 3, 4, 1 },
@@ -45,7 +45,7 @@ conv_basic_test(void)
 		.stride = 1,
 		.padding = 0,
 	};
-	tensor_t *in = create_test_tensor(1, 1, 5, 5, VEC(m));
+	tensor_t *in = create_test_tensor(1, 1, 5, 5, VEC(x));
 	weights_t *w = create_weights(VEC(k), sizeof(k), NULL, 0);
 	run_layer_test(&spec, in, w, VEC(e), sizeof(e), 1, 1, 3, 3);
 }
@@ -54,7 +54,7 @@ static void
 conv_pad_test(void)
 {
 	// Input image (matrix)
-	static const fpnum_t m[5][5] = {
+	static const fpnum_t x[5][5] = {
 		{ 1, 1, 1, 1, 1 },
 		{ 1, 4, 4, 4, 1 },
 		{ 1, 2, 3, 4, 1 },
@@ -82,7 +82,7 @@ conv_pad_test(void)
 		.stride = 1,
 		.padding = 1,
 	};
-	tensor_t *in = create_test_tensor(1, 1, 5, 5, VEC(m));
+	tensor_t *in = create_test_tensor(1, 1, 5, 5, VEC(x));
 	weights_t *w = create_weights(VEC(k), sizeof(k), NULL, 0);
 	run_layer_test(&spec, in, w, VEC(e), sizeof(e), 1, 1, 5, 5);
 }
@@ -90,7 +90,7 @@ conv_pad_test(void)
 static void
 conv_stride_test(void)
 {
-	static const fpnum_t m[4][4] = {
+	static const fpnum_t x[4][4] = {
 		{ 1, 2, 3, 4 },
 		{ 1, 2, 3, 4 },
 		{ 1, 2, 3, 4 },
@@ -111,7 +111,7 @@ conv_stride_test(void)
 		.stride = 2,
 		.padding = 0,
 	};
-	tensor_t *in = create_test_tensor(1, 1, 4, 4, VEC(m));
+	tensor_t *in = create_test_tensor(1, 1, 4, 4, VEC(x));
 	weights_t *w = create_weights(VEC(k), sizeof(k), NULL, 0);
 	run_layer_test(&spec, in, w, VEC(e), sizeof(e), 1, 1, 2, 2);
 }
@@ -120,7 +120,7 @@ static void
 conv_pad_stride_test(void)
 {
 	// Input image (matrix)
-	static const fpnum_t m[5][5] = {
+	static const fpnum_t x[5][5] = {
 		{ 3, 3, 2, 1, 0 },
 		{ 0, 0, 1, 3, 1 },
 		{ 3, 1, 2, 2, 3 },
@@ -146,7 +146,7 @@ conv_pad_stride_test(void)
 		.stride = 2,
 		.padding = 1,
 	};
-	tensor_t *in = create_test_tensor(1, 1, 5, 5, VEC(m));
+	tensor_t *in = create_test_tensor(1, 1, 5, 5, VEC(x));
 	weights_t *w = create_weights(VEC(k), sizeof(k), NULL, 0);
 	run_layer_test(&spec, in, w, VEC(e), sizeof(e), 1, 1, 3, 3);
 }
@@ -155,7 +155,7 @@ static void
 conv_chan_filter_test(void)
 {
 	// Input tensor
-	static const fpnum_t t[2][1][3][3] = {
+	static const fpnum_t x[2][1][3][3] = {
 		// 2 batch items
 		{
 			// 1 channel
@@ -235,7 +235,7 @@ conv_chan_filter_test(void)
 		.stride = 1,
 		.padding = 0,
 	};
-	tensor_t *in = create_test_tensor(2, 1, 3, 3, VEC(t));
+	tensor_t *in = create_test_tensor(2, 1, 3, 3, VEC(x));
 	weights_t *w = create_weights(VEC(k), sizeof(k), VEC(b), sizeof(b));
 	run_layer_test(&spec, in, w, VEC(e), sizeof(e), 2, 3, 2, 2);
 }
@@ -244,7 +244,7 @@ static void
 conv_batch_test(void)
 {
 	// Input tensor
-	static const fpnum_t t[2][3][5][5] = {
+	static const fpnum_t x[2][3][5][5] = {
 		// batch item 1
 		{
 			// channel 1
@@ -398,9 +398,53 @@ conv_batch_test(void)
 		.stride = 2,
 		.padding = 1,
 	};
-	tensor_t *in = create_test_tensor(2, 3, 5, 5, VEC(t));
+	tensor_t *in = create_test_tensor(2, 3, 5, 5, VEC(x));
 	weights_t *w = create_weights(VEC(k), sizeof(k), VEC(b), sizeof(b));
 	run_layer_test(&spec, in, w, VEC(e), sizeof(e), 2, 3, 3, 3);
+}
+
+static void
+conv_1x1_test(void)
+{
+	static const fpnum_t x[2][4][4] = {
+		// 2 input channels
+		{
+			{  1,  2,  3,  4 },
+			{  5,  6,  7,  8 },
+			{  9, 10, 11, 12 },
+			{ 13, 14, 15, 16 },
+		},
+		{
+			{ 2, -1, 3, 0 },
+			{ 1, 4, -2, 5 },
+			{ 0, 2, 1, -3 },
+			{ 4, -1, 2, 1 },
+		},
+	};
+	static const fpnum_t k[3][2][1][1] = {
+		// 3 filters, 2 input channels, 1x1 kernel
+		{ { {   1 } }, { {  -1 } } },
+		{ { { 0.5 } }, { { 0.5 } } },
+		{ { {   2 } }, { {   0 } } },
+	};
+	static const fpnum_t b[3] = {
+		0.5, -1, 0
+	};
+	static const fpnum_t e[3][2][2] = {
+		{ { -0.5,  0.5 }, {  9.5, 10.5 } },
+		{ {  0.5,  2.0 }, {  3.5,  5.0 } },
+		{ {  2.0,  6.0 }, { 18.0, 22.0 } },
+	};
+	const layer_spec_t spec = {
+		.type = "conv2d",
+		.filters = 3,
+		.kernel_size = 1,  // 1x1 convolution
+		.stride = 2,
+		.padding = 0,
+	};
+	tensor_t *in = create_test_tensor(1, 2, 4, 4, VEC(x));
+	weights_t *w = create_weights(VEC(k), sizeof(k), VEC(b), sizeof(b));
+	run_layer_test(&spec, in, w, VEC(e), sizeof(e), 1, 3, 2, 2);
 }
 
 int
@@ -412,6 +456,7 @@ main(void)
 	conv_pad_stride_test();
 	conv_chan_filter_test();
 	conv_batch_test();
+	conv_1x1_test();
 	puts("OK");
 	return 0;
 }

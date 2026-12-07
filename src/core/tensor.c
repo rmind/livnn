@@ -102,6 +102,7 @@ tensor_destroy(tensor_t *t)
 	if (t->memobj) {
 		vpu_mem_free(t->memobj);
 	}
+	memset(t, 0, sizeof(tensor_t));  // diagnostic
 	free(t);
 }
 

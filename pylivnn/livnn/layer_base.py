@@ -24,9 +24,10 @@ class Layer:
     """
     Layer base class.
 
-    Abstracts:
+    It abstracts or handles:
         - Parameter capturing and passing.
         - Links between the layers.
+        - Association with the NN object.
     """
 
     spec: LayerSpec
