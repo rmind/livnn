@@ -65,9 +65,9 @@
  *   gradient of each origin.
  *
  * - Multi-output layer (L_MULTI_OUT) is a copy gate, therefore all its
- *   upstream gradients are added together.  This means that, whether the
- *   layer has one edge or multiple edges, we can just produce one
- *   upstream gradient.
+ *   upstream gradients are added together (multivariable chain rule).
+ *   This means that, whether the layer has one edge or multiple edges,
+ *   we can just produce one upstream gradient.
  */
 static inline tensor_t *
 collect_upstream_grad(layer_t *l)

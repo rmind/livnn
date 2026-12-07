@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025 Mindaugas Rasiukevicius <rmind at noxt eu>
+ * Copyright (c) 2025-2026 Mindaugas Rasiukevicius <rmind at noxt eu>
  * All rights reserved.
  *
  * Use is subject to license terms, as specified in the LICENSE file.
@@ -227,14 +227,10 @@ conv_init_backprop(void *ctx, unsigned batch_size, const tensor_dims_t *in,
 {
 	conv_layer_t *layer = ctx;
 	const unsigned ksize = layer->kernel_size;
-	const unsigned x_col_height = calc_spatial_dim(in->height,
-	    out->height, layer->padding, layer->stride, layer->dilation);
-	const unsigned x_col_width = calc_spatial_dim(in->width,
-	    out->width, layer->padding, layer->stride, layer->dilation);
 	const tensor_dims_t x_col_dims = {
 		.nchan = in->nchan,
-		.height = out->height * out->width,
-		.width = x_col_height * x_col_width,
+		.height = ksize * ksize,
+		.width = out->width * out->height,
 	};
 	const tensor_dims_t dx_col_dims = {
 		.nchan = in->nchan,
@@ -307,6 +303,13 @@ conv_add_bias(tensor_t *t, const unsigned item,
  *
  * This is assuming the stride of 1 and no padding.  Stride specifies by
  * how many units to shift.  Padding is used to retain the input shape.
+ *
+ * Formula:
+ *
+ *   O_{i,j} = ∑ ∑ W_{x,y} · X_{i+x,j+y} + b
+ *             x y
+ *
+ * Note: for a single channel, stride 1, no padding and cross-correlation.
  */
 __hot_func static int
 conv_forward(void *ctx, const layer_iter_t *,
@@ -319,18 +322,16 @@ conv_forward(void *ctx, const layer_iter_t *,
 	const unsigned dilation = layer->dilation;
 	const weights_param_t w = weights_get(wp, W_PARAM_WEIGHTS);
 	weights_param_t b = weights_get(wp, W_PARAM_BIAS);
-	tensor_t *cols;
+	tensor_t *cols = layer->cols;
 
 	/*
 	 * im2col: rearrange the spatial blocks into the columns of a matrix.
+	 *
+	 * Note: this is also required for 1x1 kernels whenever the stride
+	 * or padding is non-trivial, since the output spatial size would
+	 * then differ from the input's; im2col() handles ksize == 1 fine.
 	 */
-	if (ksize > 1) {
-		cols = layer->cols;
-		im2col(in, ksize, stride, padding, dilation, cols);
-	} else {
-		/* Optimization for the 1x1 filters. */
-		cols = in;
-	}
+	im2col(in, ksize, stride, padding, dilation, cols);
 
 	for (unsigned item = 0; item < in->batch_size; item++) {
 		const matrix_t kernel_m = {
@@ -431,23 +432,25 @@ conv_forward(void *ctx, const layer_iter_t *,
  * the layer.  Therefore, the derivative of the upstream gradient w.r.t.
  * filter is:
  *
- *      ∂L     ∂O     ∂L
- *      ——  =  ——  *  ——  ;  analogous formula for input X and bias B
- *      ∂W     ∂W     ∂O
+ *   ∂L     ∂O     ∂L
+ *   ——  =  ——  *  ——  ;  analogous formula for input X and bias B
+ *   ∂W     ∂W     ∂O
  *
  * Where, for example, if the kernel is 3x3, then:
  *
- *             +-          -+
- *      ∂O     | X_11, X_12 |
- *      ——  =  |            |
- *      ∂W     | X_21, X_22 |
- *             +-          -+
+ *          +-          -+
+ *   ∂O     | X_11, X_12 |
+ *   ——  =  |            |
+ *   ∂W     | X_21, X_22 |
+ *          +-          -+
  *
- * Because, per forward-feed convolution:
+ * Because, per forward-feed convolution (see the formula in the
+ * description of the conv_forward() function above):
  *
- *      O_11 = W_11*X_11 + W_12*X_12 + W_21*X_21 + W_22*X_22
+ *   O_11 = W_11*X_11 + W_12*X_12 + W_21*X_21 + W_22*X_22
  *
- *      ∂O/∂W_11 = X_11
+ *   ∂O/∂W_11 = X_11
+ *   .. and so on ..
  *
  * These partial derivatives involve Jacobian matrices, which are not
  * efficient to compute.  Instead, the derivatives can be computed as
@@ -458,19 +461,19 @@ conv_forward(void *ctx, const layer_iter_t *,
  *
  * Definition:
  *
+ *      ∂L                ∂L      ∂O_{i,j}             ∂L
+ *   ————————  =  ∑ ∑  ———————— · ————————  =  ∑ ∑  ———————— · X_{i+x,j+y}
+ *   ∂W_{x,y}     i j  ∂O_{i,j}   ∂W_{x,y}     i j  ∂O_{i,j}
  *
- *       ∂O_k      K-1  (   ∂O_k       ∂L   )
- *      ——————  =   ∑   (  ——————  .  ————  )
- *      ∂W_x,y     j=0  (  ∂W_x,y     ∂O_k  )
- *
- *      ∂W_x,y  - a single weight at the position (x,y)
- *      ∂O_k    - each element of O (where M is the size of O)
+ *   W_{x,y}  - a single kernel weight, where x,y ∈ {0, ..., K−1}
+ *   i,j      - output coordinates, i ∈ {0,..., H−K}, j ∈ {0,...,W−K},
+ *              i.e. it is for a single channel
  *
  * Therefore, it can be expressed as:
  *
- *      ∂L                (              ∂L  )
- *      ——  =    conv     (  input X,    ——  )
- *      ∂W                (              ∂O  )
+ *   ∂L           (            ∂L  )
+ *   ——  =  conv  (  input X,  ——  )
+ *   ∂W           (            ∂O  )
  *
  * Practical and efficient implementation
  *
@@ -481,8 +484,8 @@ conv_forward(void *ctx, const layer_iter_t *,
  * revert back to the original shape of the input.  Consider the forward
  * propagation which is implemented as two computations:
  *
- *     1) X_col = im2col(X)
- *     2) Y = W · X_col
+ *   1) X_col = im2col(X)
+ *   2) Y = W · X_col
  *
  * Therefore, the derivative can be defined as a reverse of these:
  *
@@ -511,13 +514,16 @@ conv_backprop(void *ctx, const layer_iter_t *, tensor_t *upstream_grad,
 	vpu_addr_t b_grad_acc = weights_get_accbuf(grads, W_PARAM_BIAS);
 	tensor_t *x_cols = layer->backprop.x_cols;
 	tensor_t *dx_cols = layer->backprop.dx_cols;
-	const unsigned o_ksize = upstream_grad->dims.height; // XXX
 
 	/*
 	 * Get im2col(X) for convolution with ∂L/∂O.
 	 */
-	im2col(x, o_ksize, layer->stride, layer->padding,
+	im2col(x, layer->kernel_size, layer->stride, layer->padding,
 	    layer->dilation, x_cols);
+
+	ASSERT(x->dims.nchan == x_cols->dims.nchan);
+	ASSERT(x_cols->dims.height * x_cols->dims.nchan * layer->filters == w.size);
+	ASSERT(upstream_grad->dims.nchan == layer->filters);
 
 	for (unsigned item = 0; item < upstream_grad->batch_size; item++) {
 		const matrix_t dl_m = {
@@ -531,17 +537,26 @@ conv_backprop(void *ctx, const layer_iter_t *, tensor_t *upstream_grad,
 		};
 		const matrix_t w_m = {
 			/*
-			 * Reshape: kernel W is flattened into K x K x C_in
-			 * vectors, where filters are stacked up as rows.
-			 * This matrix will then get transposed.
+			 * Reshape: kernel W is flattened into C_in · K²
+			 * vectors where filters are stacked up together
+			 * as rows.  This matrix will then get transposed.
 			 */
 			.rows = layer->filters,
 			.columns = w.size / layer->filters,
 			.values = w.values,
 		};
 		const matrix_t col_m = {
-			// Reshape: just stacking up the channels as rows.
-			.rows = x_cols->dims.height * x_cols->dims.nchan,
+			/*
+			 * im2col output is (C · K²) x (H_out · W_out).
+			 *
+			 * im2col rows are basically the X_{i+x,j+y} sets.
+			 * This matrix will be transposed in order to
+			 * multiply these X values with the flattened rows
+			 * of ∂L/∂O values.
+			 *
+			 * Reshape: just stacking up the channels as rows.
+			 */
+			.rows = x_cols->dims.nchan * x_cols->dims.height,
 			.columns = x_cols->dims.width,
 			.values = tensor_get_item(x_cols, item),
 		};
@@ -551,7 +566,7 @@ conv_backprop(void *ctx, const layer_iter_t *, tensor_t *upstream_grad,
 			 * buffer, except for the very first batch item.
 			 */
 			.rows = dl_m.rows,
-			.columns = col_m.columns,
+			.columns = col_m.rows,
 			.values = item ?
 			    weights_get_accbuf(grads, W_PARAM_WEIGHTS) :
 			    weights_get_values(grads, W_PARAM_WEIGHTS),
@@ -562,17 +577,16 @@ conv_backprop(void *ctx, const layer_iter_t *, tensor_t *upstream_grad,
 			.columns = dx_cols->dims.width,
 			.values = tensor_get_item(dx_cols, item),
 		};
-		int ret __unused;
 
-		ASSERT(layer->filters == upstream_grad->dims.nchan);
 		ASSERT(matrix_size(&w_m) == w.size);
 		ASSERT(matrix_size(&dw_m) == w.size);
 
 		/*
 		 * Calculating the ∂L/∂W derivative.
 		 */
-		ret = vec_matmul(&dl_m, &col_m, &dw_m, MATRIX_B_T);
-		ASSERT(ret == 0);
+		if (vec_matmul(&dl_m, &col_m, &dw_m, MATRIX_B_T) != 0) {
+			return -1;
+		}
 		if (item) {
 			ASSERT(matrix_size(&dw_m) == w_grad.size);
 			vec_xadd(&w_grad.values, &dw_m.values, w_grad.size);
@@ -599,9 +613,11 @@ conv_backprop(void *ctx, const layer_iter_t *, tensor_t *upstream_grad,
 		 * This becomes the downstream gradient, passed to the
 		 * subsequent layer as its ∂L/∂O input.
 		 */
-		ret = downstream_grad ?
-		    vec_matmul(&w_m, &dl_m, &dx_m, MATRIX_A_T) : 0;
-		ASSERT(ret == 0);
+		if (downstream_grad) {
+			if (vec_matmul(&w_m, &dl_m, &dx_m, MATRIX_A_T) != 0) {
+				return -1;
+			}
+		}
 
 		vpu_flush();
 	}

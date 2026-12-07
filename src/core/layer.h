@@ -120,7 +120,7 @@ typedef struct {
  *
  *	A layer that forks is a copy gate.  On forward pass, the output
  *	is simply copied to the child layers.  On backpropagation, the
- *	gradients are added together.
+ *	gradients are added together (multivariable chain rule).
  */
 
 #if defined(_NN_PRIVATE)

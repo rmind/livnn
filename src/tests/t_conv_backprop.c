@@ -17,9 +17,9 @@
 #include "helpers.h"
 
 static void
-conv_backprop_basic_1_test(void)
+conv_backprop_test_1(void)
 {
-	static const fpnum_t m[3][3] = {
+	static const fpnum_t x[3][3] = {
 		{ 2,-3, 4 },
 		{ 1,-1, 2 },
 		{-1, 2, 3 },
@@ -48,7 +48,7 @@ conv_backprop_basic_1_test(void)
 		.stride = 1,
 		.padding = 0,
 	};
-	tensor_t *in = create_test_tensor(1, 1, 3, 3, VEC(m));
+	tensor_t *in = create_test_tensor(1, 1, 3, 3, VEC(x));
 	weights_t *w = create_weights(VEC(k), sizeof(k), NULL, 0);
 	tensor_t *loss = create_test_tensor(1, 1, 2, 2, VEC(l));
 	run_layer_backprop_test(&spec, in, w, loss,
@@ -56,9 +56,9 @@ conv_backprop_basic_1_test(void)
 }
 
 static void
-conv_backprop_basic_2_test(void)
+conv_backprop_test_2(void)
 {
-	static const fpnum_t t[2][1][3][3] = {
+	static const fpnum_t x[2][1][3][3] = {
 		// 2 batch items, 1 channel
 		{
 			{
@@ -176,7 +176,7 @@ conv_backprop_basic_2_test(void)
 		.stride = 2,
 		.padding = 1,
 	};
-	tensor_t *in = create_test_tensor(2, 1, 3, 3, VEC(t));
+	tensor_t *in = create_test_tensor(2, 1, 3, 3, VEC(x));
 	weights_t *w = create_weights(VEC(k), sizeof(k), VEC(b), sizeof(b));
 	tensor_t *loss = create_test_tensor(2, 3, 2, 2, VEC(l));
 	run_layer_backprop_test(&spec, in, w, loss,
@@ -184,11 +184,55 @@ conv_backprop_basic_2_test(void)
 	    b_grad, sizeof(b_grad), NULL);
 }
 
+static void
+conv_backprop_test_3(void)
+{
+	static const fpnum_t x[4][4] = {
+		{ 1, 2, 0, 1 },
+		{ 3,-1, 2, 0 },
+		{ 0, 1, 1, 2 },
+		{-1, 2, 0, 1 },
+	};
+	static const fpnum_t k[3][3] = {
+		{ 1, 0,-1 },
+		{ 2, 1, 0 },
+		{-1, 1, 2 },
+	};
+	static const fpnum_t l[2][2] = {
+		{ 1,-2 },
+		{ 3, 1 },
+	};
+	static const fpnum_t x_grad[4][4] = {
+		{ 1, -2, -1,  2 },
+		{ 5, -2, -5, -1 },
+		{ 5,  8,  1, -4 },
+		{-3,  2,  7,  2 },
+	};
+	static const fpnum_t w_grad[3][3] = {
+		{ 5,  1,  4 },
+		{ 6, -1,  7 },
+		{-3,  5, -2 },
+	};
+	const layer_spec_t spec = {
+		.type = "conv2d",
+		.filters = 1,
+		.kernel_size = 3,
+		.stride = 1,
+		.padding = 0,
+	};
+	tensor_t *in = create_test_tensor(1, 1, 4, 4, VEC(x));
+	weights_t *w = create_weights(VEC(k), sizeof(k), NULL, 0);
+	tensor_t *loss = create_test_tensor(1, 1, 2, 2, VEC(l));
+	run_layer_backprop_test(&spec, in, w, loss,
+	    VEC(x_grad), sizeof(x_grad), w_grad, sizeof(w_grad), NULL);
+}
+
 int
 main(void)
 {
-	conv_backprop_basic_1_test();
-	conv_backprop_basic_2_test();
+	conv_backprop_test_1();
+	conv_backprop_test_2();
+	conv_backprop_test_3();
 	puts("OK");
 	return 0;
 }
