@@ -138,22 +138,20 @@ linear_forward(void *ctx, const layer_iter_t *,
 			.columns = 1,
 			.values = v_out,
 		};
-		int ret __unused;
 
 		/*
 		 * Matrix dot product will produce:
 		 *
 		 * MxK (A) . KxN (B) => MxN (C)
 		 */
-		ret = vec_matmul(&w_m, &in_m, &out_m, MATRIX_DEF);
-		ASSERT(ret == 0);
+		if (vec_matmul(&w_m, &in_m, &out_m, MATRIX_DEF) != 0) {
+			return -1;
+		}
 
 		/*
 		 * Add bias.  Note: b.size = 0, if disabled.
 		 */
 		vec_xadd(&v_out, &b.values, b.size);
-
-		vpu_flush();
 	}
 
 	if (nn_backprop_enabled(layer->nn)) {
@@ -223,13 +221,12 @@ linear_backprop(void *ctx, const layer_iter_t *,
 			.values = item ?
 			    weights_get_accbuf(grads, W_PARAM_WEIGHTS) :
 			    weights_get_values(grads, W_PARAM_WEIGHTS),
-
 		};
-		int ret __unused;
 
 		/* Calculating the ∂L/∂W derivative. */
-		ret = vec_matmul(&dl_m, &x_m, &dw_m, MATRIX_B_T);
-		ASSERT(ret == 0);
+		if (vec_matmul(&dl_m, &x_m, &dw_m, MATRIX_B_T) != 0) {
+			return -1;
+		}
 		if (item) {
 			ASSERT(matrix_size(&dw_m) == w_grad.size);
 			vec_xadd(&w_grad.values, &dw_m.values, w_grad.size);
@@ -251,8 +248,9 @@ linear_backprop(void *ctx, const layer_iter_t *,
 				.columns = 1,
 				.values = tensor_get_item(downstream_grad, item),
 			};
-			ret = vec_matmul(&w_m, &dl_m, &dx_m, MATRIX_A_T);
-			ASSERT(ret == 0);
+			if (vec_matmul(&w_m, &dl_m, &dx_m, MATRIX_A_T) != 0) {
+				return -1;
+			}
 		}
 
 		vpu_flush();

@@ -82,14 +82,13 @@ typedef struct {
 	unsigned	padding;
 	unsigned	dilation;
 
-	/* Tensor to store the input after the im2col() operation. */
+	/*
+	 * Tensor to store the input after the im2col() operation.
+	 * It is also (re)used during the backpropagation.
+	 */
 	tensor_t *	cols;
 
 	struct {
-		/* im2col/col2im backprop buffers. */
-		tensor_t *		x_cols;
-		tensor_t *		dx_cols;
-
 		/* Variables saved for the backprop. */
 		tensor_t *		in;
 		weights_t *		w;
@@ -135,16 +134,9 @@ static void
 conv_destroy(void *ctx)
 {
 	conv_layer_t *layer = ctx;
-	tensor_t *t[] = {
-		layer->cols,
-		layer->backprop.x_cols,
-		layer->backprop.dx_cols,
-	};
 
-	for (unsigned i = 0; i < __arraycount(t); i++) {
-		if (t[i]) {
-			tensor_destroy(t[i]);
-		}
+	if (layer->cols) {
+		tensor_destroy(layer->cols);
 	}
 	free(layer);
 }
@@ -213,50 +205,6 @@ conv_init(void *ctx, unsigned batch_size, const tensor_dims_t *in,
 		return -1;
 	}
 	return 0;
-}
-
-/*
- * conv_init_backprop: allocate tensors/memory for the backpropagation
- * buffers and local gradients.
- *
- * NOTE: Upstream gradient ∂L/∂O has the same shape as the layer's output.
- */
-static int
-conv_init_backprop(void *ctx, unsigned batch_size, const tensor_dims_t *in,
-    tensor_dims_t *out)
-{
-	conv_layer_t *layer = ctx;
-	const unsigned ksize = layer->kernel_size;
-	const tensor_dims_t x_col_dims = {
-		.nchan = in->nchan,
-		.height = ksize * ksize,
-		.width = out->width * out->height,
-	};
-	const tensor_dims_t dx_col_dims = {
-		.nchan = in->nchan,
-		.height = ksize * ksize,
-		.width = out->width * out->height,
-	};
-
-	/*
-	 * Allocate a buffer for im2col(X), to be convolved with ∂L/∂O.
-	 */
-	layer->backprop.x_cols = tensor_create(batch_size, &x_col_dims);
-	if (layer->backprop.x_cols == NULL) {
-		goto err;
-	}
-
-	/*
-	 * Allocate a buffer for ∂L/∂X before col2im().
-	 */
-	layer->backprop.dx_cols = tensor_create(batch_size, &dx_col_dims);
-	if (layer->backprop.dx_cols == NULL) {
-		goto err;
-	}
-	return 0;
-err:
-	// Note: let conv_destroy() free any allocate memory.
-	return -1;
 }
 
 static inline void
@@ -507,22 +455,34 @@ conv_backprop(void *ctx, const layer_iter_t *, tensor_t *upstream_grad,
     tensor_t *downstream_grad, weights_t *grads)
 {
 	conv_layer_t * const layer = ctx;
-	tensor_t *x = layer->backprop.in;  // X (original input)
+	const tensor_t *x = layer->backprop.in;
 	weights_param_t w = weights_get(layer->backprop.w, W_PARAM_WEIGHTS);
 	weights_param_t w_grad = weights_get(grads, W_PARAM_WEIGHTS);
 	weights_param_t b_grad = weights_get(grads, W_PARAM_BIAS);
 	vpu_addr_t b_grad_acc = weights_get_accbuf(grads, W_PARAM_BIAS);
-	tensor_t *x_cols = layer->backprop.x_cols;
-	tensor_t *dx_cols = layer->backprop.dx_cols;
+	tensor_t *cols, *dx_cols;
 
 	/*
-	 * Get im2col(X) for convolution with ∂L/∂O.
+	 * Reuse the im2col(X) tensor computed during the forward pass.
+	 * The tensor will then be used as a temporary buffer and thus
+	 * it will be rewritten.  Therefore:
+	 *
+	 * - ∂L/∂W must be computed before ∂L/∂X.
+	 * - Backpropagation pass is possible only once.
 	 */
-	im2col(x, layer->kernel_size, layer->stride, layer->padding,
-	    layer->dilation, x_cols);
+	cols = layer->cols;
+	dx_cols = cols;
 
-	ASSERT(x->dims.nchan == x_cols->dims.nchan);
-	ASSERT(x_cols->dims.height * x_cols->dims.nchan * layer->filters == w.size);
+	if (!x) {
+		nn_decl_errx(layer->nn, NN_ERR_INVALID,
+		    "conv2d backpropagation can be invoked only once "
+		    "after the forward pass", NULL);
+		return -1;
+	}
+	layer->backprop.in = NULL;
+
+	ASSERT(x->dims.nchan == cols->dims.nchan);
+	ASSERT(cols->dims.height * cols->dims.nchan * layer->filters == w.size);
 	ASSERT(upstream_grad->dims.nchan == layer->filters);
 
 	for (unsigned item = 0; item < upstream_grad->batch_size; item++) {
@@ -556,9 +516,9 @@ conv_backprop(void *ctx, const layer_iter_t *, tensor_t *upstream_grad,
 			 *
 			 * Reshape: just stacking up the channels as rows.
 			 */
-			.rows = x_cols->dims.nchan * x_cols->dims.height,
-			.columns = x_cols->dims.width,
-			.values = tensor_get_item(x_cols, item),
+			.rows = cols->dims.nchan * cols->dims.height,
+			.columns = cols->dims.width,
+			.values = tensor_get_item(cols, item),
 		};
 		matrix_t dw_m = {
 			/*
@@ -572,7 +532,10 @@ conv_backprop(void *ctx, const layer_iter_t *, tensor_t *upstream_grad,
 			    weights_get_values(grads, W_PARAM_WEIGHTS),
 		};
 		matrix_t dx_m = {
-			// Reshape
+			/*
+			 * Reshape.  WARNING: We overwrite the x_cols tensor
+			 * used above, so gradient computation order matters.
+			 */
 			.rows = dx_cols->dims.height * dx_cols->dims.nchan,
 			.columns = dx_cols->dims.width,
 			.values = tensor_get_item(dx_cols, item),
@@ -609,6 +572,8 @@ conv_backprop(void *ctx, const layer_iter_t *, tensor_t *upstream_grad,
 
 		/*
 		 * Calculating the ∂L/∂X derivative (before reshape).
+		 * WARNING: Must happen last, as we reuse the x_cols
+		 * tensor as a buffer for storage.
 		 *
 		 * This becomes the downstream gradient, passed to the
 		 * subsequent layer as its ∂L/∂O input.
@@ -618,8 +583,6 @@ conv_backprop(void *ctx, const layer_iter_t *, tensor_t *upstream_grad,
 				return -1;
 			}
 		}
-
-		vpu_flush();
 	}
 
 	if (downstream_grad) {
@@ -627,9 +590,8 @@ conv_backprop(void *ctx, const layer_iter_t *, tensor_t *upstream_grad,
 		 * Produce ∂L/∂X in its original shape.
 		 */
 		ASSERT(tensor_eq_dims(&downstream_grad->dims, &x->dims));
-		col2im(dx_cols, layer->kernel_size, layer->stride,
+		col2im(cols, layer->kernel_size, layer->stride,
 		    layer->padding, layer->dilation, downstream_grad);
-		vpu_flush();
 	}
 
 	return 0;
@@ -659,7 +621,6 @@ conv_layer_register(void)
 		.create = conv_create,
 		.destroy = conv_destroy,
 		.init = conv_init,
-		.init_back_prop = conv_init_backprop,
 		.calc_params = conv_calc_params,
 		.forw_prop = conv_forward,
 		.back_prop = conv_backprop,
