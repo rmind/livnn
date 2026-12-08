@@ -11,8 +11,6 @@
 #include <stdbool.h>
 #include "tensor.h"
 
-float		norm_pixel_val(unsigned);
-
 float		random_from_range(float, float);
 
 float		normal_distribution(float, float);

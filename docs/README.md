@@ -11,6 +11,7 @@
   - [Training (backpropagation)](nn.md#training-backpropagation)
 - [Tensor](tensor.md)
 - [Layers](layers.md)
+  - [Weight initialization](layers.md#weight-initialization)
   - [General](layers.md#general)
     - [Convolutional](layers.md#convolutional)
     - [Linear (fully connected)](layers.md#linear-fully-connected)

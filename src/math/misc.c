@@ -13,24 +13,6 @@
 #include "utils.h"
 
 /*
- * norm_pixel_val: normalize and center the pixel value.
- *
- * => Converts [0 .. 255] to [-1.0 .. 1.0] range.
- */
-float
-norm_pixel_val(unsigned val)
-{
-	/*
-	 * Normalize into range.  The general formula:
-	 *
-	 * old_range = val_max - val_min
-	 * new_range = new_val_max - new_val_min
-	 * new_val = new_val_min + new_range * ((val - val_min) / old_range)
-	 */
-	return -1 + 2 * ((float)val / (256 - 1));
-}
-
-/*
  * random_from_range: generate a random number from a given range.
  */
 float

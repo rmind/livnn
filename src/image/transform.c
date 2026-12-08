@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025 Mindaugas Rasiukevicius <rmind at noxt eu>
+ * Copyright (c) 2025-2026 Mindaugas Rasiukevicius <rmind at noxt eu>
  * All rights reserved.
  *
  * Use is subject to license terms, as specified in the LICENSE file.
@@ -25,11 +25,23 @@
  * tensor_consume_image: fill the tensor item with the image values.
  * This includes the following transformations:
  *
- *	- RGB channels are stacked together as separate blocks.
- *	- The pixel values [0 .. 255] get normalized to [-1.0 .. 1.0].
+ * - RGB channels are stacked together as separate blocks.
+ * - The pixel values [0 .. 255] are scaled to [0 .. 1] and normalized
+ *   using the given per-channel mean and standard deviation:
+ *
+ *		x̂ = (x / 255 - μ_c) / σ_c
+ *
+ * => The mean and standard deviation should be of the training dataset.
+ *    The same values must be used for both the training and inference.
+ *
+ * => If norm is NULL, then the values get normalized to [-1.0 .. 1.0],
+ *    which is equivalent to the mean and standard deviation of 0.5.
+ *
+ * => Returns -1 if the dimensions do not match or norm is invalid.
  */
 int
-tensor_consume_image(tensor_t *t, unsigned item, const image_t *img)
+tensor_consume_image(tensor_t *t, unsigned item, const image_t *img,
+    const image_norm_t *norm)
 {
 	const unsigned h = img->height, w = img->width;
 	const tensor_dims_t *dims = tensor_dims(t);
@@ -39,7 +51,20 @@ tensor_consume_image(tensor_t *t, unsigned item, const image_t *img)
 	}
 	ASSERT(tensor_get_ivolume(t) == image_get_size(img));
 
+	if (norm) {
+		if (img->channels > __arraycount(norm->mean)) {
+			return -1;
+		}
+		for (unsigned c = 0; c < img->channels; c++) {
+			if (!(norm->std[c] > 0)) {
+				return -1;
+			}
+		}
+	}
+
 	for (unsigned c = 0; c < img->channels; c++) {
+		const float mean = norm ? norm->mean[c] : 0.5;
+		const float std = norm ? norm->std[c] : 0.5;
 		fpnum_t * restrict vals = tensor_map_chan(t, item, c);
 		unsigned i = 0;
 
@@ -48,9 +73,9 @@ tensor_consume_image(tensor_t *t, unsigned item, const image_t *img)
 				const unsigned off =
 				    ((y * img->width) * img->channels) +
 				    ((x * img->channels) + c);
-				float v = norm_pixel_val(img->data[off]);
+				const float v = (float)img->data[off] / 255;
 
-				vals[i++] = (fpnum_t)v;
+				vals[i++] = (v - mean) / std;
 			}
 		}
 		ASSERT(i == tensor_get_cvolume(t));

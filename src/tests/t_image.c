@@ -6,7 +6,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
+#include <string.h>
 
+#define	_IMAGE_PRIVATE
 #include "tensor.h"
 #include "image.h"
 #include "augmentation.h"
@@ -125,10 +127,12 @@ test_img_tensor(image_t *img, const fpnum_t *v, size_t nbytes)
 {
 	tensor_dims_t dims;
 	tensor_t *t;
+	int ret;
 
 	image_get_dims(img, &dims);
 	t = tensor_create(1, &dims);
-	tensor_consume_image(t, 0, img);
+	ret = tensor_consume_image(t, 0, img, NULL);
+	TASSERT(ret == 0);
 	TASSERT(validate_tensor(t, 1, 3, 5, 5, v, nbytes));
 	tensor_destroy(t);
 }
@@ -152,6 +156,42 @@ test_png_load(void)
 	img = image_decode(TEST_PNG, sizeof(TEST_PNG), IMAGE_PNG);
 	TASSERT(img);
 	test_img_tensor(img, VEC(PNG_EXP_VAL), sizeof(PNG_EXP_VAL));
+	image_release(img);
+}
+
+static void
+test_image_norm(void)
+{
+	// Two RGB pixels: black and (255, 51, 102) i.e. (1.0, 0.2, 0.4).
+	static const uint8_t pixels[] = { 0, 0, 0, 255, 51, 102 };
+	static const fpnum_t expected_vals[3][1][2] = {
+		{{ -2.1179039,  2.2489083 }},
+		{{ -2.0357143, -1.1428571 }},
+		{{ -1.8044444, -0.0266667 }},
+	};
+	static const image_norm_t norm = {
+		.mean = { 0.485, 0.456, 0.406 },
+		.std = { 0.229, 0.224, 0.225 },
+	};
+	static const image_norm_t invalid_norm = {
+		.mean = { 0.5, 0.5, 0.5 }, .std = { 0.5, 0, 0.5 },
+	};
+	tensor_dims_t dims;
+	image_t *img;
+	tensor_t *t;
+
+	img = image_create(2, 1, 3);
+	TASSERT(img);
+	memcpy(img->data, pixels, sizeof(pixels));
+
+	image_get_dims(img, &dims);
+	t = tensor_create(1, &dims);
+	TASSERT(tensor_consume_image(t, 0, img, &norm) == 0);
+	TASSERT(validate_tensor(t, 1, 3, 1, 2,
+	    VEC(expected_vals), sizeof(expected_vals)));
+	TASSERT(tensor_consume_image(t, 0, img, &invalid_norm) == -1);
+
+	tensor_destroy(t);
 	image_release(img);
 }
 
@@ -283,6 +323,7 @@ main(void)
 {
 	test_jpeg_load();
 	test_png_load();
+	test_image_norm();
 	test_affine_trans();
 	test_misc_trans();
 	test_image_augment();

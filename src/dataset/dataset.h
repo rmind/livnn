@@ -86,7 +86,17 @@ int	dataset_complete(dataset_t *, unsigned);
 
 struct image;
 
-int	tensor_consume_image(tensor_t *, unsigned, const struct image *);
+/*
+ * Image normalization: per-channel mean and standard deviation of the
+ * training dataset, with the pixel values in the [0 .. 1] scale.
+ */
+typedef struct {
+	float	mean[3];
+	float	std[3];
+} image_norm_t;
+
+int	tensor_consume_image(tensor_t *, unsigned, const struct image *,
+	    const image_norm_t *);
 
 #if defined(__cplusplus)
 }
