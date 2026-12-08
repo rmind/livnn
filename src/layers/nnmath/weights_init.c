@@ -20,25 +20,82 @@
 #include "mathsubr.h"
 
 static void
-uniform_rnd_init(vpu_addr_t *vx, size_t n, float a, const float b)
+uniform_rnd_init(vpu_addr_t *vw, size_t n, float a, const float b)
 {
-	fpnum_t *x = vpu_mem_map(vx, VPU_WRONLY);
+	fpnum_t *x = vpu_mem_map(vw, VPU_WRONLY);
 
 	for (size_t i = 0; i < n; i++) {
 		x[i] = random_from_range(a, b);
 	}
-	vpu_mem_unmap(vx, x);
+	vpu_mem_unmap(vw, x);
 }
 
 static void
-normal_rnd_init(vpu_addr_t *vx, size_t n, float mean, float stddev)
+normal_rnd_init(vpu_addr_t *vw, size_t n, float mean, float stddev)
 {
-	fpnum_t *x = vpu_mem_map(vx, VPU_WRONLY);
+	fpnum_t *x = vpu_mem_map(vw, VPU_WRONLY);
 
 	for (size_t i = 0; i < n; i++) {
 		x[i] = normal_distribution(mean, stddev);
 	}
-	vpu_mem_unmap(vx, x);
+	vpu_mem_unmap(vw, x);
+}
+
+/*
+ * truncated_normal_rnd_init: as normal_rnd_init(), but re-draws any
+ * sample falling outside of +-2 standard deviations, i.e. the samples
+ * are from a normal distribution truncated to [mean - 2 * stddev,
+ * mean + 2 * stddev].
+ *
+ * Note: unlike normal_distribution_from_range(), the caller-supplied
+ * stddev is the actual (target) standard deviation of the untruncated
+ * distribution the samples are drawn from, not re-derived from the
+ * truncation bounds.
+ */
+static void
+truncated_normal_rnd_init(vpu_addr_t *vw, size_t n, float mean, float stddev)
+{
+	fpnum_t *x = vpu_mem_map(vw, VPU_WRONLY);
+	const float limit = 2 * stddev;
+
+	for (size_t i = 0; i < n; i++) {
+		float v;
+
+		do {
+			v = normal_distribution(mean, stddev);
+		} while (v > mean + limit || v < mean - limit);
+		x[i] = v;
+	}
+	vpu_mem_unmap(vw, x);
+}
+
+/*
+ * Weight initialization formulas proposed by LeCun et al, relying only
+ * on the fan-in (the number of inputs) to scale the distribution.  Two
+ * variants are provided, using the truncated-normal and the uniform
+ * distribution respectively.
+ *
+ * Reference:
+ *
+ *	Yann LeCun, Léon Bottou, Genevieve B. Orr, Klaus-Robert Müller,
+ *	(1998), "Efficient BackProp".
+ *	http://yann.lecun.com/exdb/publis/pdf/lecun-98b.pdf
+ */
+void
+lecun_normal_init(vpu_addr_t *vw, const size_t n,
+    const tensor_dims_t *in, const tensor_dims_t *)
+{
+	const size_t n_in = in->nchan * in->height * in->width;
+
+	/*
+	 * Truncating a normal distribution at +-2 standard deviations
+	 * shrinks its actual (effective) standard deviation by a factor
+	 * of ~0.8796; scale the input stddev up by the inverse of that
+	 * factor so that the samples, once truncated, end up with the
+	 * intended stddev of sqrt(1 / n_in).
+	 */
+	const fpnum_t stddev = sqrtf(1.0 / n_in) / 0.8796256;
+	truncated_normal_rnd_init(vw, n, 0, stddev);
 }
 
 /*
@@ -52,12 +109,12 @@ normal_rnd_init(vpu_addr_t *vx, size_t n, float mean, float stddev)
  *	on ImageNet Classification". https://arxiv.org/abs/1502.01852
  */
 void
-he_normal_init(vpu_addr_t *vx, const size_t n,
+he_normal_init(vpu_addr_t *vw, const size_t n,
     const tensor_dims_t *in, const tensor_dims_t *)
 {
 	const size_t n_in = in->nchan * in->height * in->width;
 	const fpnum_t stddev = sqrtf(2.0 / n_in);
-	normal_rnd_init(vx, n, 0, stddev);
+	normal_rnd_init(vw, n, 0, stddev);
 }
 
 /*
@@ -71,11 +128,11 @@ he_normal_init(vpu_addr_t *vx, const size_t n,
  *	https://proceedings.mlr.press/v9/glorot10a/glorot10a.pdf
  */
 void
-glorot_uniform_init(vpu_addr_t *vx, const size_t n,
+glorot_uniform_init(vpu_addr_t *vw, const size_t n,
     const tensor_dims_t *in, const tensor_dims_t *out)
 {
 	const size_t n_in = in->nchan * in->height * in->width;
 	const size_t n_out = out->nchan * out->height * out->width;
 	const fpnum_t m = sqrtf(6.0) / sqrtf(n_in + n_out);
-	uniform_rnd_init(vx, n, -m, m);
+	uniform_rnd_init(vw, n, -m, m);
 }

@@ -6,13 +6,15 @@ The optimizer is also the place where L2 regularization (sometimes referred
 to as weight decay) is applied.  This page lists and describes the
 currently available optimizers in the LivNN framework.
 
-Notation in the formulas:
+## Algorithms
+
+Notation in the formulas below:
 - `W` – the learnable parameters being updated
 - `∂L/∂W` – local gradients (partial derivative w.r.t. `W`)
 - `η` – the learning rate
 - `λ` – L2 regularization strength / weight decay
 
-## SGD
+### SGD
 
 Stochastic gradient descent (SGD).  Formula:
 ```math
@@ -36,7 +38,7 @@ SGD(learning_rate, l2_reg_strength=0, momentum=None)
 - `momentum` – the momentum coefficient $\mu$; if `None` or `0`, plain SGD
   (without momentum) is used.
 
-## AdamW
+### AdamW
 
 AdamW: ADAM (Adaptive Moment Estimation) with decoupled weight decay.
 Formulas:

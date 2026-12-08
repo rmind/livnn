@@ -55,6 +55,7 @@ class LayerType(StrEnum):
 
 
 class WeightInitID(IntEnum):
+    LECUN_NORMAL = WI_LECUN_NORMAL
     GLOROT_UNIFORM = WI_GLOROT_UNIFORM
     KAIMING_NORMAL = WI_KAIMING_NORMAL
 

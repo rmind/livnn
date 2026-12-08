@@ -15,6 +15,9 @@
  * Initialization of weights.
  */
 
+void	lecun_normal_init(vpu_addr_t *, const size_t,
+	    const tensor_dims_t *, const tensor_dims_t *);
+
 void	he_normal_init(vpu_addr_t *, const size_t,
 	    const tensor_dims_t *, const tensor_dims_t *);
 

@@ -35,6 +35,7 @@ cdef extern from "<livnn/nn.h>":
 
     ctypedef enum weight_init_func_t:
         WI_NONE
+        WI_LECUN_NORMAL
         WI_GLOROT_UNIFORM
         WI_KAIMING_NORMAL
 

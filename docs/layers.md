@@ -10,6 +10,19 @@ Notation in the formulas:
 - `W` – weights, `B` – bias
 - `L` – the loss function, `T` – target / ground-truth label
 
+## Weight initialization
+
+Layers with learnable weights accept an optional `weight_init` parameter,
+of type `WeightInitID`, which selects how the weights are initialized before
+training.
+
+- `WeightInitID.LECUN_NORMAL` – LeCun truncated-normal initialization;
+  typically used with sigmoid or tanh activations.
+- `WeightInitID.GLOROT_UNIFORM` – Glorot (Xavier) uniform initialization;
+  typically used with linear or sigmoid-like activations.
+- `WeightInitID.KAIMING_NORMAL` – Kaiming (He) normal initialization;
+  typically used with ReLU and its variants.
+
 ## General
 
 ### Convolutional

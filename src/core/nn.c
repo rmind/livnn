@@ -354,10 +354,14 @@ weights_std_init(weights_t *wp, weight_init_func_t id,
 	case WI_GLOROT_UNIFORM:
 		glorot_uniform_init(&w.values, w.size, in, out);
 		break;
+	case WI_LECUN_NORMAL:
+		lecun_normal_init(&w.values, w.size, in, out);
+		break;
 	case WI_KAIMING_NORMAL:
-	default:
 		he_normal_init(&w.values, w.size, in, out);
 		break;
+	default:
+		vec_init(&w.values, 0, w.size);
 	}
 	vec_init(&b.values, 0, b.size);
 }

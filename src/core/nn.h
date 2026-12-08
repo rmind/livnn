@@ -24,7 +24,8 @@ struct weights;
  */
 
 typedef enum {
-	WI_NONE = 0,
+	WI_NONE = 0,		// Just zero
+	WI_LECUN_NORMAL,	// LeCun (truncated-normal) for Sigmoid/Tanh
 	WI_GLOROT_UNIFORM,	// Glorot/Xavier for Sigmoids
 	WI_KAIMING_NORMAL,	// He/Kaiming for ReLU
 } weight_init_func_t;

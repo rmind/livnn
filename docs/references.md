@@ -86,6 +86,10 @@ otherwise used to implement LivNN.
   *86*(11), 2278–2324.
   [http://vision.stanford.edu/cs598_spring07/papers/Lecun98.pdf](http://vision.stanford.edu/cs598_spring07/papers/Lecun98.pdf)
 
+- LeCun, Y., Bottou, L., Orr, G. B., & Müller, K.-R. (1998). *Efficient
+  BackProp*.
+  [http://yann.lecun.com/exdb/publis/pdf/lecun-98b.pdf](http://yann.lecun.com/exdb/publis/pdf/lecun-98b.pdf)
+
 - LeCun, Y., Kavukcuoglu, K., & Farabet, C. (2010). *Convolutional
   networks and applications in vision*.
   [https://cseweb.ucsd.edu/~gary/cs200/s12/lecun-iscas-10.pdf](https://cseweb.ucsd.edu/~gary/cs200/s12/lecun-iscas-10.pdf)
