@@ -112,8 +112,8 @@ nn_init_volumes(nn_t *nn)
 		if ((l->flags & L_MULTI_IN) != 0 &&
 		    (ops->flags & LI_MULTI_INPUT) == 0) {
 			nn_decl_errx(nn, NN_ERR_INVALID,
-			    "layer %u (`%s') does not support aggregation "
-			    "(multiple inputs)", l->index, l->spec->label);
+			    "layer %s does not support aggregation "
+			    "(multiple inputs)", l->label);
 			goto err;
 		}
 	}
@@ -412,8 +412,7 @@ nn_init_weights(nn_t *nn)
 			continue;
 		}
 		nn_decl_errx(nn, NN_ERR_INVALID,
-		    "layer %u (`%s') has no weights "
-		    "initialization set", l->index, l->spec->label);
+		    "layer %s has no weights initialization set", l->label);
 		goto err;
 	}
 	layer_iter_destroy(iter);
@@ -626,7 +625,7 @@ nn_feed_forward(nn_t *nn, layer_t *input_layer, tensor_t *in)
 		layer_t **origins = l->parents;
 		unsigned edges = l->nparents;
 
-		app_dbgx("forward propagation %u:%s", l->index, l->spec->label);
+		app_dbgx("forward propagation %s", l->label);
 		if (!edges) {
 			// Input layer case
 			static layer_t *null_origin[] = { NULL };

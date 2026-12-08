@@ -157,7 +157,7 @@ nn_backprop(nn_t *nn, layer_t *initial_layer, tensor_t *initial_upstream_grad)
 		tensor_t *upstream_grad;
 		unsigned ngrads;
 
-		app_dbgx("backpropagation %u:%s", l->index, l->spec->label);
+		app_dbgx("backpropagation %s", l->label);
 
 		/*
 		 * Get the upstream gradient.

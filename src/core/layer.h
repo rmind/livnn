@@ -139,6 +139,7 @@ struct layer {
 	void *		ctx;
 	uint32_t	flags;
 	unsigned	index;
+	char *		label;
 
 	/* Output tensor and weights. */
 	tensor_t *	output;

@@ -39,6 +39,8 @@
 static unsigned			layer_ops_count = 0;
 static const layer_ops_t *	layer_ops[LAYER_OPS_MAX];
 
+static char *	layer_make_label(layer_t *);
+
 layer_t *
 layer_create(nn_t *nn, const layer_spec_t *spec, unsigned flags,
     unsigned index, unsigned nlinks, unsigned nparents)
@@ -59,11 +61,15 @@ layer_create(nn_t *nn, const layer_spec_t *spec, unsigned flags,
 
 	if ((layer->ops = layer_ops_lookup(spec->type)) == NULL) {
 		nn_decl_errx(nn, NN_ERR_INVALID, "invalid layer "
-		    "type `%s' (layer not found)", spec->type);
+		    "type `%s' (not found)", spec->type);
 		goto err;
 	}
 	if ((layer->ctx = layer->ops->create(nn, layer->spec)) == NULL) {
 		goto err;
+	}
+	if ((layer->label = layer_make_label(layer)) == NULL) {
+		layer_destroy(layer);
+		return NULL;
 	}
 	return layer;
 err:
@@ -81,7 +87,38 @@ layer_destroy(layer_t *layer)
 		// Otherwise, free the context (if any).
 		free(layer->ctx);
 	}
+	free(layer->label);
 	free(layer);
+}
+
+static char *
+layer_make_label(layer_t *l)
+{
+	char *label = NULL;
+	size_t len = 0;
+	FILE *fp;
+
+	if ((fp = open_memstream(&label, &len)) == NULL) {
+		return NULL;
+	}
+
+	/*
+	 * Format (note: label is optional):
+	 *
+	 *	<label>/<id>/<type>:<hyperparam-description>
+	 *
+	 * Example:
+	 *
+	 *	B/1/conv2d:3x3x64-1
+	 */
+	fprintf(fp, "%s/%u/%s", l->spec->label ? l->spec->label : "",
+	    l->index, l->ops->type);
+	if (l->ops->get_symbolic_descr) {
+		fputc(':', fp);
+		l->ops->get_symbolic_descr(l->ctx, fp);
+	}
+	fclose(fp);
+	return label;
 }
 
 /*
@@ -186,13 +223,9 @@ layer_ops_register(const layer_ops_t *ops)
 void
 layer_print_info(FILE *fp, const layer_t *layer, tensor_dims_t *in)
 {
-	const layer_ops_t *ops = layer->ops;
 	tensor_dims_t *out = layer->output ? &layer->output->dims : NULL;
 
-	fprintf(fp, "  %u:%s ", layer->index, ops->type);
-	if (ops->get_symbolic_descr) {
-		ops->get_symbolic_descr(layer->ctx, fp);
-	}
+	fprintf(fp, "  %s ", layer->label);
 	if (in && out) {
 		fprintf(fp, "\n    => %ux%ux%u",
 		    out->width, out->height, out->nchan);

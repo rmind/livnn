@@ -428,6 +428,31 @@ test_case_08(void)
 	    __arraycount(adjacency_lists), LAYER_ITER_BACK, back_trail);
 }
 
+static void
+test_layer_label(void)
+{
+	static const layer_spec_t layer_specs[] = {
+		[0] = {
+			.label = "A",
+			.type = "conv2d",
+			.filters = 3,
+			.kernel_size = 2,
+			.stride = 1,
+			.padding = 0,
+		},
+	};
+	static const nn_spec_t test_spec = {
+		.input = { 0 },
+		.layers = layer_specs,
+		.nlayers = __arraycount(layer_specs),
+	};
+	nn_t *nn = nn_create(&test_spec);
+	const layer_t *l = nn_lookup_layer(nn, 0);
+	TASSERT(l->label);
+	TASSERT(strcmp(l->label, "A/0/conv2d:2x2x3-s1") == 0);
+	nn_destroy(nn);
+}
+
 int
 main(void)
 {
@@ -440,6 +465,7 @@ main(void)
 	test_case_06();
 	test_case_07();
 	test_case_08();
+	test_layer_label();
 	puts("OK");
 	return 0;
 }

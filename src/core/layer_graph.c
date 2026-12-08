@@ -228,8 +228,8 @@ get_topological_order(nn_t *nn, deque_t *nodes)
 			}
 		}
 		nn_decl_errx(nn, NN_ERR_INVALID,
-		    "cycle involving node %d in the NN computational graph",
-		    node ? (int)node->index : -1, NULL);
+		    "cycle involving node at index %d in the NN "
+		    "computational graph", node ? (int)node->index : -1, NULL);
 		goto err;
 	}
 	ASSERT(!deque_check_error(entry_nodes, false));
