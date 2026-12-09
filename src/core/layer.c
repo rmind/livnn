@@ -125,6 +125,12 @@ layer_make_label(layer_t *l)
  * Layer helpers.
  */
 
+__dso_public const char *
+layer_get_label(const layer_t *l)
+{
+	return l->label;
+}
+
 /*
  * layer_get_output: get the layer's output tensor.
  */

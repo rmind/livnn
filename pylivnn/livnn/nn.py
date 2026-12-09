@@ -113,6 +113,12 @@ class NN:
         """
         return self.nn.backprop(layer.spec, initial_gradient)
 
+    def get_layer_label(self, layer: Layer) -> str:
+        """
+        Label describing the given layer.
+        """
+        return self.nn.get_layer_label(layer.spec)
+
     def get_layer_output(self, layer: Layer) -> Tensor | None:
         """
         Tensor representing the output of the given layer.

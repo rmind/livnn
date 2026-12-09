@@ -118,6 +118,7 @@ cdef extern from "<livnn/nn.h>":
     int nn_backprop(nn_t *, layer_t *, tensor_t *)
 
     layer_t *nn_lookup_layer(nn_t *, unsigned)
+    const char *layer_get_label(const layer_t *)
     tensor_t *layer_get_output(const layer_t *)
     tensor_t *layer_get_gradient(const layer_t *, unsigned)
     tensor_t *layer_get_weights(const layer_t *, unsigned)

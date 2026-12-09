@@ -374,6 +374,11 @@ cdef class NN:
             raise ValueError("invalid layer index")
         return c_layer
 
+    def get_layer_label(self, layer: LayerSpec) -> str:
+        c_layer = self.get_layer(layer.index)
+        cdef bytes py_label = layer_get_label(c_layer)
+        return py_label.decode("utf-8")
+
     def get_layer_output(
         self,
         layer: LayerSpec,

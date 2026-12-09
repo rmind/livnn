@@ -101,6 +101,15 @@ class Layer:
             raise RuntimeError("layer is not associated with a neural network")
         return self._nn
 
+    @property
+    def name(self) -> str:
+        """
+        Get a short and meaningful description of this layer as name.
+        """
+        if not self._nn:
+            raise RuntimeError("layer is not associated with a neural network")
+        return self._nn.get_layer_label(self)
+
     def get_hyperparams(self):
         """
         Get the hyper parameters set for this layer.

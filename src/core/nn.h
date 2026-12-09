@@ -231,6 +231,8 @@ int		nn_backprop(nn_t *, layer_t *, struct tensor *);
 
 struct layer *	nn_lookup_layer(nn_t *, unsigned);
 
+const char *	layer_get_label(const layer_t *);
+
 struct tensor *	layer_get_output(const layer_t *);
 struct tensor *	layer_get_gradient(const layer_t *, unsigned);
 
