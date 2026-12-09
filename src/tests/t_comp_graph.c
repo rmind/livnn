@@ -81,15 +81,13 @@ test_comp_graph_1(void)
 			.links4 = { 4, -1 },  // -> E
 		},
 	};
+	static const optim_spec_t optim_spec = {
+		.algo = OPTIM_SGD,
+		.learning_rate = 0.1,
+	};
 	static const nn_spec_t nn_graph_spec = {
-		.training = {
-			.batch_size = 1,
-			.epochs = 1,
-			.optimizer = {
-				.algo = OPTIM_SGD,
-				.learning_rate = 0.1,
-			}
-		},
+		.batch_size = 1,
+		.optimizer = &optim_spec,
 		.layers = layer_specs,
 		.nlayers = __arraycount(layer_specs),
 		.links = adjacency_lists,
@@ -210,15 +208,13 @@ test_comp_graph_2(void)
 			.links4 = { 1, -1},  // -> B
 		},
 	};
+	static const optim_spec_t optim_spec = {
+		.algo = OPTIM_SGD,
+		.learning_rate = 0.1,
+	};
 	static const nn_spec_t nn_graph_spec = {
-		.training = {
-			.batch_size = 1,
-			.epochs = 1,
-			.optimizer = {
-				.algo = OPTIM_SGD,
-				.learning_rate = 0.1,
-			}
-		},
+		.batch_size = 1,
+		.optimizer = &optim_spec,
 		.layers = layer_specs,
 		.nlayers = __arraycount(layer_specs),
 		.links = adjacency_lists,

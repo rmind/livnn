@@ -91,9 +91,9 @@ cdef extern from "<livnn/nn.h>":
 
     ctypedef struct nn_spec_t:
         uint32_t flags
-        unsigned training_batch_size "training.batch_size"
-        unsigned training_epochs "training.epochs"
-        optim_spec_t optimizer "training.optimizer"
+        unsigned batch_size
+        unsigned epochs
+        const optim_spec_t *optimizer
         const layer_spec_t *layers
         size_t nlayers
         const layer_links_t *links

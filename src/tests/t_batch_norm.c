@@ -360,15 +360,14 @@ batch_norm_backprop_test_3(void)
 			.loss = L_MEAN_SQUARED_ERROR,
 		},
 	};
+	static const optim_spec_t optim_spec = {
+		.algo = OPTIM_SGD,
+		.learning_rate = 0.1,
+	};
 	static const nn_spec_t spec = {
-		.training = {
-			.batch_size = 4,
-			.epochs = 2,
-			.optimizer = {
-				.algo = OPTIM_SGD,
-				.learning_rate = 0.1,
-			},
-		},
+		.batch_size = 4,
+		.epochs = 2,
+		.optimizer = &optim_spec,
 		.layers = layer_spec,
 		.nlayers = __arraycount(layer_spec),
 		.flags = NN_SEQUENTIAL,

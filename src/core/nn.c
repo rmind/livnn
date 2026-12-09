@@ -40,7 +40,7 @@ nn_create(const nn_spec_t *spec)
 		return NULL;
 	}
 	nn->spec = spec;
-	nn->batch_size = MAX(spec->training.batch_size, 1);
+	nn->batch_size = MAX(spec->batch_size, 1);
 	nn->in_batch_size = nn->batch_size;
 
 	/*
@@ -258,7 +258,12 @@ nn_init_backprop(nn_t *nn)
 	/*
 	 * Setup the optimizer.
 	 */
-	nn->optimizer = optimizer_create(&spec->training.optimizer);
+	if (!spec->optimizer) {
+		nn_decl_errx(nn, NN_ERR_INVALID,
+		    "optimizer must be specified for training", NULL);
+		return -1;
+	}
+	nn->optimizer = optimizer_create(spec->optimizer);
 	if (!nn->optimizer) {
 		return -1;
 	}

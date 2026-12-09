@@ -6,7 +6,6 @@ from livnn.activation import Sigmoid
 from livnn.layer import Add, AggrMul, AggrSum, Linear, Mul, Pow
 from livnn.loss import BCELoss
 from livnn.nn import NN, Graph
-from livnn.optim import SGD
 
 
 def test_basic_layers():
@@ -65,11 +64,7 @@ def test_layer_names():
 
     nn = NN(
         graph=Graph(A),
-        # training:
-        training=True,
         batch_size=1,
-        epochs=1,
-        optimizer=SGD(learning_rate=0.1),
     )
     names = tuple(layer.name for layer in (A, B, C, D, E))
     assert names == (

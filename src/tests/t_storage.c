@@ -161,15 +161,13 @@ store_load_test_2(void)
 			.weight_init = &ws,
 		},
 	};
+	static const optim_spec_t optim_spec = {
+		.algo = OPTIM_SGD,
+		.sgd.momentum = 0.9,
+	};
 	static const nn_spec_t spec = {
-		.training = {
-			.batch_size = 1,
-			.epochs = 1,
-			.optimizer = {
-				.algo = OPTIM_SGD,
-				.sgd.momentum = 0.9,
-			},
-		},
+		.batch_size = 1,
+		.optimizer = &optim_spec,
 		.layers = layer_spec,
 		.nlayers = __arraycount(layer_spec),
 	};

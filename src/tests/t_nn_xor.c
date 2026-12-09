@@ -99,15 +99,14 @@ nn_xor_test(void)
 			.loss = L_BINARY_CROSS_ENTROPY,
 		},
 	};
+	static const optim_spec_t optim_spec = {
+		.algo = OPTIM_SGD,
+		.learning_rate = 0.1,
+	};
 	static const nn_spec_t xor_spec = {
-		.training = {
-			.batch_size = 1,
-			.epochs = 10000,
-			.optimizer = {
-				.algo = OPTIM_SGD,
-				.learning_rate = 0.1,
-			}
-		},
+		.batch_size = 1,
+		.epochs = 10000,
+		.optimizer = &optim_spec,
 		.layers = layer_spec,
 		.nlayers = __arraycount(layer_spec),
 		.flags = NN_SEQUENTIAL,

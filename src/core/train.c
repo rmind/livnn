@@ -326,7 +326,7 @@ nn_train_epochs(nn_t *nn, dataset_t *ds)
 		    "mismatch", NULL);
 		goto out;
 	}
-	if (spec->training.batch_size != dataset_batch_size(ds)) {
+	if (spec->batch_size != dataset_batch_size(ds)) {
 		nn_decl_errx(nn, NN_ERR_INVALID,
 		    "NN batch size and dataset batch size mismatch", NULL);
 		goto out;
@@ -343,7 +343,7 @@ nn_train_epochs(nn_t *nn, dataset_t *ds)
 		    "function in training mode", NULL);
 		goto out;
 	}
-	for (unsigned epoch = 0; epoch < spec->training.epochs; epoch++) {
+	for (unsigned epoch = 0; epoch < spec->epochs; epoch++) {
 		if (train_dataset(nn) != 0) {
 			goto out;
 		}

@@ -27,16 +27,16 @@ class NN:
         self,
         *,
         batch_size: int,
-        epochs: int,
-        optimizer: Optim,
         graph: Graph,
+        epochs: int = 0,
+        optimizer: Optional[Optim] = None,
         training: bool = False,
     ):
         if not isinstance(graph, Graph):
             raise TypeError(
                 f"parameter `graph' must be of type {Graph.__qualname__}"
             )
-        if not isinstance(optimizer, Optim):
+        if optimizer is not None and not isinstance(optimizer, Optim):
             raise TypeError(
                 f"parameter `optimizer' must be of type {Optim.__qualname__}"
             )
@@ -68,7 +68,7 @@ class NN:
         self.spec = NNSpec(
             batch_size=batch_size,
             epochs=epochs,
-            optimizer=optimizer.spec,
+            optimizer=optimizer.spec if optimizer else None,
             layers=layers,
             links=links,
         )

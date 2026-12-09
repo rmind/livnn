@@ -2,7 +2,10 @@
 # This file is in the public domain.
 #
 
+import pytest
+
 from livnn.activation import Sigmoid
+from livnn.core import LivnnInvalidValueError
 from livnn.dataset import Dataset, DatasetItem
 from livnn.layer import Add, AggrMul, Linear, Mul, Pow, WeightInitID
 from livnn.loss import BCELoss
@@ -27,7 +30,6 @@ def test_nn_basic():
         batch_size=1,
         # training
         training=True,
-        epochs=1,
         optimizer=SGD(learning_rate=0.1),
         graph=Graph(l),
     )
@@ -149,7 +151,6 @@ def test_nn_comp_graph():
         # training:
         training=True,
         batch_size=1,
-        epochs=1,
         optimizer=SGD(learning_rate=0.1),
     )
 
@@ -172,6 +173,21 @@ def test_nn_comp_graph():
     assert E.get_grad(B).to_list(flatten=True) == [10]
     assert E.get_grad(C).to_list(flatten=True) == [24]
     assert E.get_grad(D).to_list(flatten=True) == [15]
+
+
+def test_nn_no_optimizer():
+    """
+    The optimizer is optional for inference, but required for training.
+    """
+
+    A = Mul(c=2, input=(1, 1, 1))
+    nn = NN(batch_size=1, graph=Graph(A))
+    nn.run(Tensor.from_list([[[[3]]]]))
+    assert A.output.to_list(flatten=True) == [6]
+
+    B = Mul(c=2, input=(1, 1, 1))
+    with pytest.raises(LivnnInvalidValueError):
+        NN(batch_size=1, graph=Graph(B), training=True)
 
 
 def test_nn_xor():

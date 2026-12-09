@@ -104,20 +104,21 @@ the weights.
 NN(
     *,
     batch_size: int,
-    epochs: int,
-    optimizer: Optim,
     graph: Graph,
+    epochs: int = 0,
+    optimizer: Optional[Optim] = None,
     training: bool = False,
 )
 ```
 - `batch_size` – the mini-batch size used for a single feed-forward /
   training step.
-- `epochs` – the number of passes over the whole dataset that
-  [`train`](#training-backpropagation) will perform.
-- `optimizer` – an `Optim` instance (e.g. `SGD` or `AdamW`); see the page
-  on [optimizers](optim.md).
 - `graph` – a `Graph` wrapping the computational graph (see above),
   constructed from the input layer: `Graph(input_layer)`.
+- `epochs` – the number of passes over the whole dataset that
+  [`train`](#training-backpropagation) will perform; used only for
+  training.
+- `optimizer` – an `Optim` instance (e.g. `SGD` or `AdamW`); see the page
+  on [optimizers](optim.md).  Optional for inference.
 - `training` – if `True`, allocate the backpropagation buffers and
   initialize the weights, so that the network can be trained; if `False`,
   the network can only be used for inference (feed-forward).
@@ -129,13 +130,11 @@ can wrap it into an `NN` and feed it a sample input tensor:
 
 ```python
 from livnn.nn import NN, Graph
-from livnn.optim import SGD
 from livnn.tensor import Tensor
 
+# Inference-only
 nn = NN(
     batch_size=1,
-    epochs=1,
-    optimizer=SGD(learning_rate=0.1),  # required, even if not training
     graph=Graph(A),
 )
 

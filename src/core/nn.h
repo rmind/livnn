@@ -185,11 +185,11 @@ typedef struct {
 typedef struct {
 	uint32_t		flags;
 
-	struct {
-		unsigned	batch_size;
-		unsigned	epochs;
-		optim_spec_t	optimizer;
-	} training;
+	unsigned		batch_size;
+	unsigned		epochs;
+
+	/* Optimizer (optional; required only for training). */
+	const optim_spec_t *	optimizer;
 
 	/* Array of layers and its size. */
 	const layer_spec_t *	layers;

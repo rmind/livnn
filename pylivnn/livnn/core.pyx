@@ -239,22 +239,25 @@ cdef class NNSpec:
     cdef layer_links_t *links
     cdef unsigned nlinks
     cdef object layers_ref
+    cdef OptimSpec optim_ref
 
     def __cinit__(
         self,
         batch_size: int,
         epochs: int,
-        optimizer: OptimSpec,
+        optimizer: Optional[OptimSpec],
         layers: tuple[LayerSpec],
         links: tuple[tuple[LayerSpec, tuple[LayerSpec]]],
     ):
         memset(&self.spec, 0, sizeof(nn_spec_t))
 
-        self.spec.training_batch_size = batch_size
-        self.spec.training_epochs = epochs
+        self.spec.batch_size = batch_size
+        self.spec.epochs = epochs
 
-        optim = <OptimSpec?>optimizer
-        memcpy(&self.spec.optimizer, optim.getptr(), sizeof(optim_spec_t))
+        # Optimizer is optional (required only for training).
+        if optimizer is not None:
+            self.optim_ref = <OptimSpec?>optimizer  # acquire reference
+            self.spec.optimizer = self.optim_ref.getptr()
 
         self._copy_graph(layers, links)
         self.layers_ref = layers  # acquire reference
@@ -312,6 +315,7 @@ cdef class NNSpec:
         PyMem_Free(self.links)
         PyMem_Free(self.layers)
         self.layers_ref = None  # release reference
+        self.optim_ref = None  # release reference
 
     cdef nn_spec_t *getptr(self):
         return &self.spec

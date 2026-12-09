@@ -161,6 +161,12 @@ weights_store(nn_t *nn, int fd)
 	weights_writer_t *ctx;
 	weights_t *w;
 
+	if (!nn->optimizer) {
+		nn_decl_errx(nn, NN_ERR_FATAL,
+		    "missing optimizer, weight storing is supported only "
+		    "in training mode", NULL);
+		return -1;
+	}
 	vpu_sync();  // just in case
 
 	if ((ctx = weights_writer_create(nn, fd)) == NULL) {

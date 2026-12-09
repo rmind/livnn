@@ -308,6 +308,14 @@ weights_load(nn_t *nn, int fd)
 	unsigned blk;
 	int ret = -1;
 
+	if (!nn->optimizer) {
+		// TODO: Allow loading without optimizer state
+		nn_decl_errx(nn, NN_ERR_FATAL,
+		    "missing optimizer, weight loading is supported only "
+		    "in training mode", NULL);
+		return -1;
+	}
+
 	if ((ctx = weights_reader_create(nn, fd)) == NULL) {
 		return ret;
 	}

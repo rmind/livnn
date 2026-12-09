@@ -99,14 +99,13 @@ nn_test_1(void)
 			.loss = L_MEAN_SQUARED_ERROR,
 		},
 	};
+	static const optim_spec_t optim_spec = {
+		.algo = OPTIM_SGD,
+	};
 	static const nn_spec_t spec1 = {
-		.training = {
-			.batch_size = 1,
-			.epochs = 1,
-			.optimizer = {
-				.algo = OPTIM_SGD,
-			},
-		},
+		.batch_size = 1,
+		.epochs = 1,
+		.optimizer = &optim_spec,
 		.layers = layer_spec,
 		.nlayers = __arraycount(layer_spec),
 		.flags = NN_SEQUENTIAL,
@@ -220,14 +219,13 @@ nn_test_2(void)
 			.loss = L_MEAN_SQUARED_ERROR,
 		},
 	};
+	static const optim_spec_t optim_spec = {
+		.algo = OPTIM_SGD,
+	};
 	static const nn_spec_t spec1 = {
-		.training = {
-			.batch_size = 2,
-			.epochs = 2,
-			.optimizer = {
-				.algo = OPTIM_SGD,
-			},
-		},
+		.batch_size = 2,
+		.epochs = 2,
+		.optimizer = &optim_spec,
 		.layers = layer_spec,
 		.nlayers = __arraycount(layer_spec),
 		.flags = NN_SEQUENTIAL,
@@ -245,11 +243,49 @@ nn_test_2(void)
 	dataset_destroy(ds);
 }
 
+static void
+nn_no_optimizer_test(void)
+{
+	static const tensor_dims_t X_DIMS = {
+		.nchan = 1, .height = 1, .width = 3
+	};
+	static const layer_spec_t layer_spec[] = {
+		{
+			.type = "linear",
+			.input = &X_DIMS,
+			.outputs = 2,
+		},
+	};
+	static const nn_spec_t spec = {
+		.batch_size = 1,
+		.layers = layer_spec,
+		.nlayers = __arraycount(layer_spec),
+	};
+	nn_t *nn;
+	int ret;
+
+	// Inference does not need the optimizer.
+	nn = nn_create(&spec);
+	TASSERT(nn);
+	ret = nn_init(nn, false);
+	TASSERT(ret == 0);
+	nn_destroy(nn);
+
+	// Training must fail without the optimizer.
+	nn = nn_create(&spec);
+	TASSERT(nn);
+	ret = nn_init(nn, true);
+	TASSERT(ret == -1);
+	TASSERT(nn_get_error(nn, NULL) == NN_ERR_INVALID);
+	nn_destroy(nn);
+}
+
 int
 main(void)
 {
 	nn_test_1();
 	nn_test_2();
+	nn_no_optimizer_test();
 	puts("OK");
 	return 0;
 }
