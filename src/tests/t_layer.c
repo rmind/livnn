@@ -442,7 +442,6 @@ test_layer_label(void)
 		},
 	};
 	static const nn_spec_t test_spec = {
-		.input = { 0 },
 		.layers = layer_specs,
 		.nlayers = __arraycount(layer_specs),
 	};

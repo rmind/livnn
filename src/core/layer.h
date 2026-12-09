@@ -141,6 +141,13 @@ struct layer {
 	unsigned	index;
 	char *		label;
 
+	/*
+	 * Input dimensions:
+	 * - Needs to be set manually for the input layers (L_NN_IN).
+	 * - For other nodes, this gets set upon volume allocation.
+	 */
+	tensor_dims_t	input;
+
 	/* Output tensor and weights. */
 	tensor_t *	output;
 	weights_t *	weights;

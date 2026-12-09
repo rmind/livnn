@@ -43,11 +43,6 @@ nn_create(const nn_spec_t *spec)
 	nn->batch_size = MAX(spec->training.batch_size, 1);
 	nn->in_batch_size = nn->batch_size;
 
-	// Input tensor dimensions.
-	nn->input.nchan = spec->input.channels,
-	nn->input.height = spec->input.height,
-	nn->input.width = spec->input.width,
-
 	/*
 	 * Create the computational graph with all the layers setup.
 	 */
@@ -92,7 +87,6 @@ nn_init_volumes(nn_t *nn)
 {
 	layer_t *l, *last_layer;
 	layer_iter_t *iter;
-	const tensor_dims_t *in;
 
 	if (nn->volumes_init) {
 		return 0;  // already initialized
@@ -104,6 +98,16 @@ nn_init_volumes(nn_t *nn)
 	iter = layer_iter_create(&nn->graph, NULL, LAYER_ITER_FORW);
 	while ((l = layer_iter_next(iter)) != NULL) {
 		const layer_ops_t *ops = l->ops;
+
+		/*
+		 * Input layers must have input tensor dimensions specified.
+		 */
+		if ((l->flags & L_NN_IN) != 0 && tensor_is_zero(&l->input)) {
+			nn_decl_errx(nn, NN_ERR_INVALID,
+			    "missing input dimensions for input layer %s",
+			    l->label);
+			goto err;
+		}
 
 		/*
 		 * If the node has multiple inputs, check that the layer
@@ -126,19 +130,27 @@ nn_init_volumes(nn_t *nn)
 	 */
 	iter = layer_iter_create(&nn->graph, NULL, LAYER_ITER_FORW);
 	while ((l = layer_iter_next(iter)) != NULL) {
-		layer_t *origin = layer_primary_origin(l);
 		const layer_ops_t *ops = l->ops;
+		tensor_dims_t *in = &l->input;
 		tensor_dims_t out = { 0 };
+		const layer_t *origin;
 
+		/* Set the input dimensions for each non-input layer. */
+		if ((origin = layer_primary_origin(l)) != NULL) {
+			ASSERT(origin->output);
+			memcpy(in, &origin->output->dims, sizeof(*in));
+		} else {
+			ASSERT(l->flags & L_NN_IN);
+			ASSERT(!tensor_is_zero(in));
+		}
 		ASSERT(l->output == NULL);  // guard
-		in = origin ? &origin->output->dims : &nn->input;
 
 		/* Calculate the tensor dimensions. */
 		if (ops->init(l->ctx, nn->batch_size, in, &out) == -1) {
 			goto err;
 		}
 		l->output = tensor_create(nn->batch_size, &out);
-		if (!l->output) {
+		if (l->output == NULL) {
 			goto err;
 		}
 
@@ -263,13 +275,12 @@ nn_init_backprop(nn_t *nn)
 	iter = layer_iter_create(&nn->graph, NULL, LAYER_ITER_FORW);
 	while ((l = layer_iter_next(iter)) != NULL) {
 		const layer_ops_t *ops = l->ops;
-		layer_t *origin = layer_primary_origin(l);
-		tensor_dims_t *in, *out = &l->output->dims;
-		unsigned wflags;
+		tensor_dims_t *in = &l->input, *out = &l->output->dims;
 		weights_spec_t ws;
+		unsigned wflags;
 		weights_t *w;
 
-		in = origin ? &origin->output->dims : &nn->input;
+		ASSERT(!tensor_is_zero(in));
 
 		// Layer-level initialization (e.g. extra buffers).
 		if (ops->init_back_prop && ops->init_back_prop(l->ctx,
@@ -372,7 +383,6 @@ weights_std_init(weights_t *wp, weight_init_func_t id,
 static int
 nn_init_weights(nn_t *nn)
 {
-	const tensor_dims_t *in;
 	layer_iter_t *iter;
 	layer_t *l;
 
@@ -384,12 +394,13 @@ nn_init_weights(nn_t *nn)
 
 	iter = layer_iter_create(&nn->graph, NULL, LAYER_ITER_FORW);
 	while ((l = layer_iter_next(iter)) != NULL) {
-		layer_t *origin = layer_primary_origin(l);
+		const tensor_dims_t *in = &l->input;
 		const weight_init_t *ws = l->spec->weight_init;
 		const layer_ops_t *ops = l->ops;
 		weights_t *w;
 
-		in = origin ? &origin->output->dims : &nn->input;
+		ASSERT(!tensor_is_zero(in));
+		ASSERT(l->output);
 
 		if ((w = l->weights) == NULL) {
 			continue;
@@ -601,14 +612,12 @@ nn_feed_forward(nn_t *nn, layer_t *input_layer, tensor_t *in)
 		    NULL);
 		return -1;
 	}
-#if 0 // FIXME
-	if (!tensor_eq_dims(&in->dims, &input_layer->input_dims)) {
+	if (!tensor_eq_dims(&in->dims, &input_layer->input)) {
 		nn_decl_errx(nn, NN_ERR_INVALID,
 		    "input tensor dimensions and layer input dimensions "
 		    "mismatch", NULL);
 		return -1;
 	}
-#endif
 
 	/*
 	 * Notes on multi-edge nodes in the computational graph during
@@ -676,16 +685,12 @@ nn_feed_forward(nn_t *nn, layer_t *input_layer, tensor_t *in)
 __dso_public int
 nn_run(nn_t *nn, tensor_t *in)
 {
-	if (!tensor_eq_dims(&in->dims, &nn->input)) {
-		nn_decl_errx(nn, NN_ERR_INVALID,
-		    "input tensor dimensions and configured NN dimensions "
-		    "mismatch", NULL);
-		return -1;
-	}
+	layer_t *input_layer = nn->graph.input;
+
 	if (nn_adj_batchsize(nn, in) == -1) {
 		return -1;
 	}
-	return nn_feed_forward(nn, nn->graph.input, in);
+	return nn_feed_forward(nn, input_layer, in);
 }
 
 /*

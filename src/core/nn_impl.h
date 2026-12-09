@@ -43,7 +43,6 @@ struct nn {
 	unsigned		backprop_init : 1;
 	unsigned		weights_init : 1;
 
-	tensor_dims_t		input;
 	unsigned		batch_size;
 	unsigned		in_batch_size;
 	unsigned		nclasses;

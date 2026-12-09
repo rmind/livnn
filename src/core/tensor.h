@@ -74,10 +74,6 @@ void		tensor_copy_from(tensor_t *, const tensor_t *);
 fpnum_t *	tensor_map_vals(tensor_t *);
 void		tensor_map_release(tensor_t *);
 
-int		tensor_set_batchsize(tensor_t *, unsigned);
-
-bool		tensor_eq_dims(const tensor_dims_t *, const tensor_dims_t *);
-
 #if defined(__cplusplus)
 }
 #endif

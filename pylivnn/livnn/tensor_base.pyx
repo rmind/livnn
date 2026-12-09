@@ -9,6 +9,9 @@ from cpython.mem cimport PyMem_Malloc, PyMem_Free
 from cpython.buffer cimport PyBuffer_FillInfo
 from functools import reduce
 
+# Tensor item dimensions: (channels, height, width).
+TensorDims = tuple[int, int, int]
+
 
 cdef inline void *pymalloc(size_t n) except NULL:
     cdef void *p = PyMem_Malloc(n)
@@ -60,7 +63,11 @@ cdef class TensorBase:
         return self
 
     @classmethod
-    def from_bytes(cls, tuple shape, const unsigned char[::1] buf) -> TensorBase:
+    def from_bytes(
+        cls,
+        tuple shape,
+        const unsigned char[::1] buf
+    ) -> TensorBase:
         """
         Create a tensor object from a Python memory object.
         """

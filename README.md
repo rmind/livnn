@@ -55,7 +55,11 @@ from livnn.optim import SGD
 from livnn.nn import NN, Graph
 from livnn.dataset import Dataset, DatasetItem
 
-in_l = Linear(outputs=3, weight_init=WeightInitID.GLOROT_UNIFORM)
+in_l = Linear(
+    outputs=3,
+    input=(1, 1, 2),  # (channels, height, width)
+    weight_init=WeightInitID.GLOROT_UNIFORM,
+)
 loss_l = BCELoss()
 (
     in_l
@@ -65,10 +69,6 @@ loss_l = BCELoss()
     >> loss_l
 )
 nn = NN(
-    # input:
-    width=2,
-    height=1,
-    channels=1,
     graph=Graph(in_l),
     # training:
     training=True,

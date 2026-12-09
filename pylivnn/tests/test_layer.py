@@ -55,7 +55,7 @@ def test_basic_comp_graph():
 
 
 def test_layer_names():
-    A = Mul(c=1, label="A")
+    A = Mul(c=1, label="A", input=(1, 1, 1))
     B = Mul(c=3, label="B")
     C = Add(c=0.5, label="C")
     D = Pow(c=2, label="D")
@@ -64,10 +64,6 @@ def test_layer_names():
     A >> (B, C, D) >> E
 
     nn = NN(
-        # input:
-        width=1,
-        height=1,
-        channels=1,
         graph=Graph(A),
         # training:
         training=True,

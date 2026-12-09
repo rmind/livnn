@@ -77,6 +77,7 @@ nn_xor_test(void)
 	static const layer_spec_t layer_spec[] = {
 		{
 			.type = "linear",
+			.input = &X_DIMS,
 			.outputs = 3,
 			.weight_init = &ws,
 		},
@@ -99,11 +100,6 @@ nn_xor_test(void)
 		},
 	};
 	static const nn_spec_t xor_spec = {
-		.input = {
-			.width = 2,
-			.height = 1,
-			.channels = 1,
-		},
 		.training = {
 			.batch_size = 1,
 			.epochs = 10000,

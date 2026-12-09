@@ -26,9 +26,6 @@ class NN:
     def __init__(
         self,
         *,
-        channels: int,
-        height: int,
-        width: int,
         batch_size: int,
         epochs: int,
         optimizer: Optim,
@@ -69,9 +66,6 @@ class NN:
         )
 
         self.spec = NNSpec(
-            width=width,
-            height=height,
-            channels=channels,
             batch_size=batch_size,
             epochs=epochs,
             optimizer=optimizer.spec,

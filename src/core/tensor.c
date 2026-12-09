@@ -144,7 +144,7 @@ tensor_copy_from(tensor_t *t, const tensor_t *t_from)
  * tensor_set_batchsize: change batch size, as long as it's within capacity.
  * This accommodates partial batches, where size may change temporarily.
  */
-__dso_public int
+int
 tensor_set_batchsize(tensor_t *t, unsigned b)
 {
 	if (b == 0 || b > t->batch_capacity) {
@@ -304,6 +304,13 @@ tensor_eq_dims(const tensor_dims_t *d1, const tensor_dims_t *d2)
 	    d1->height == d2->height &&
 	    d1->width == d2->width
 	);
+}
+
+bool
+tensor_is_zero(const tensor_dims_t *dims)
+{
+	static const tensor_dims_t zero_dims = { 0 };
+	return tensor_eq_dims(dims, &zero_dims);
 }
 
 __dso_public void

@@ -352,6 +352,7 @@ batch_norm_backprop_test_3(void)
 	static const layer_spec_t layer_spec[] = {
 		{
 			.type = "batch-norm",
+			.input = &X_DIMS,
 			.epsilon = 4,
 		},
 		{
@@ -360,11 +361,6 @@ batch_norm_backprop_test_3(void)
 		},
 	};
 	static const nn_spec_t spec = {
-		.input = {
-			.width = 1,
-			.height = 1,
-			.channels = 2,
-		},
 		.training = {
 			.batch_size = 4,
 			.epochs = 2,

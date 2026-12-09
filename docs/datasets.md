@@ -7,8 +7,8 @@ them into mini-batches used by [training](nn.md#training-backpropagation).
 Dataset(shape: tuple[int, int, int, int], target_count: int)
 ```
 - `shape` – the `(batch_size, channels, height, width)` tuple; must match
-  the `batch_size`/`channels`/`height`/`width` of the `NN` it will be used
-  to train.
+  the `batch_size` of the `NN` it will be used to train and the dimensions
+  of its input layer.
 - `target_count` – the number of target values associated with each item
   (e.g. the number of classes).
 

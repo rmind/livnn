@@ -65,6 +65,7 @@ l2_reg_test(void)
 	static const layer_spec_t layer_spec[] = {
 		{
 			.type = "linear",
+			.input = &X_DIMS,
 			.outputs = 2,
 			.weight_init = &ws,
 		},
@@ -74,11 +75,6 @@ l2_reg_test(void)
 		},
 	};
 	static const nn_spec_t spec = {
-		.input = {
-			.width = 3,
-			.height = 1,
-			.channels = 1,
-		},
 		.training = {
 			.batch_size = 1,
 			.epochs = 2,

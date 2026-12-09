@@ -66,7 +66,7 @@ to specify an edge (link):
 ```python
 from livnn.layer import Add, AggrMul, Mul, Pow
 
-A = Mul(c=2)
+A = Mul(c=2, input=(1, 1, 1))  # input layer: (channels, height, width)
 B = Mul(c=3)
 C = Add(c=0.5)
 D = Pow(c=2)
@@ -74,6 +74,13 @@ E = AggrMul()
 
 A >> (B, C, D) >> E
 ```
+
+The input layers (i.e. layers without any incoming links) must specify the
+dimensions of a single input item using the `input` parameter, as a tuple of
+`(channels, height, width)` (see [Tensor](#tensor)); together with the batch
+size, they define the shape `[batch_size, channels, height, width]` of the
+tensors the network accepts.  Other layers must not specify it: their input
+dimensions are derived from the preceding layers.
 
 Once links are defined, the layers must be wrapped using a `Graph` object,
 specifying the main input layer as a parameter:
@@ -86,7 +93,7 @@ graph = Graph(A)
 
 ## Neural network
 
-The `NN` class ties together the input shape, the computational graph and,
+The `NN` class ties together the computational graph and,
 optionally, the optimizer into a single object.  It can be used for inference
 or training.  Creating an instance builds the underlying native network: it
 computes and allocates the tensor volumes for every layer and, if
@@ -96,9 +103,6 @@ the weights.
 ```python
 NN(
     *,
-    channels: int,
-    height: int,
-    width: int,
     batch_size: int,
     epochs: int,
     optimizer: Optim,
@@ -106,10 +110,6 @@ NN(
     training: bool = False,
 )
 ```
-- `channels`, `height`, `width` – the dimensions of a single input item
-  (see [Tensor](#tensor)); together with `batch_size` they define the
-  shape `[batch_size, channels, height, width]` of the tensors the network
-  accepts.
 - `batch_size` – the mini-batch size used for a single feed-forward /
   training step.
 - `epochs` – the number of passes over the whole dataset that
@@ -133,9 +133,6 @@ from livnn.optim import SGD
 from livnn.tensor import Tensor
 
 nn = NN(
-    width=1,
-    height=1,
-    channels=1,
     batch_size=1,
     epochs=1,
     optimizer=SGD(learning_rate=0.1),  # required, even if not training
@@ -227,7 +224,11 @@ CASES = (
 # by a sigmoid, with a binary cross-entropy loss at the end.
 #
 
-in_l = Linear(outputs=3, weight_init=WeightInitID.GLOROT_UNIFORM)
+in_l = Linear(
+    outputs=3,
+    input=(1, 1, 2),  # (channels, height, width)
+    weight_init=WeightInitID.GLOROT_UNIFORM,
+)
 loss_l = BCELoss()
 (
     in_l
@@ -238,9 +239,6 @@ loss_l = BCELoss()
 )
 
 nn = NN(
-    width=2,
-    height=1,
-    channels=1,
     batch_size=1,
     epochs=10000,
     optimizer=SGD(learning_rate=0.1),

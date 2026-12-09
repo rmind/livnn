@@ -13,6 +13,10 @@
 
 #include "helpers.h"
 
+static const tensor_dims_t in_dims = {
+	.nchan = 1, .height = 1, .width = 1,
+};
+
 static void
 test_comp_graph_1(void)
 {
@@ -31,6 +35,7 @@ test_comp_graph_1(void)
 		[0] = {
 			.label = "A",
 			.type = "scalar",
+			.input = &in_dims,
 			.operation = "mul",
 			.c = 1,
 		},
@@ -77,11 +82,6 @@ test_comp_graph_1(void)
 		},
 	};
 	static const nn_spec_t nn_graph_spec = {
-		.input = {
-			.width = 1,
-			.height = 1,
-			.channels = 1,
-		},
 		.training = {
 			.batch_size = 1,
 			.epochs = 1,
@@ -184,6 +184,7 @@ test_comp_graph_2(void)
 		[0] = {
 			.label = "A",
 			.type = "scalar",
+			.input = &in_dims,
 			.operation = "mul",
 			.c = 2,
 		},
@@ -210,11 +211,6 @@ test_comp_graph_2(void)
 		},
 	};
 	static const nn_spec_t nn_graph_spec = {
-		.input = {
-			.width = 1,
-			.height = 1,
-			.channels = 1,
-		},
 		.training = {
 			.batch_size = 1,
 			.epochs = 1,

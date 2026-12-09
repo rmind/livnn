@@ -50,7 +50,7 @@ class Layer:
         kvpairs = ",".join(
             f"{k}={v}"
             for k, v in self.kwargs.items()
-            if k not in ("label", "activation", "operation", "loss")
+            if k not in ("label", "input", "activation", "operation", "loss")
             and v is not None
         )
         return f"{self.__class__.__name__}({kvpairs})"

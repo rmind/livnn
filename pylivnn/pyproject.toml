@@ -58,3 +58,6 @@ extra-compile-args = ["-Wall", "-Wextra", "-Wcast-qual"]
 
 [tool.ruff]
 line-length = 80
+
+[tool.cython-lint]
+max-line-length = 80

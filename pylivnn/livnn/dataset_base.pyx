@@ -44,7 +44,8 @@ cdef class DatasetItem:
         if isinstance(obj, (list, tuple)):
             return array('f', obj)
         raise TypeError(
-            f"expected list, tuple, bytes or memoryview, got {type(obj).__name__}"
+            "expected list, tuple, bytes or memoryview, "
+            f"got {type(obj).__name__}"
         )
 
     def __dealloc__(self):

@@ -18,12 +18,12 @@ def test_nn_basic():
     """
 
     # Define the layer and the neural network.
-    l = Linear(outputs=4, weight_init=WeightInitID.GLOROT_UNIFORM)
+    l = Linear(
+        outputs=4,
+        input=(1, 2, 2),
+        weight_init=WeightInitID.GLOROT_UNIFORM,
+    )
     nn = NN(
-        # input:
-        width=2,
-        height=2,
-        channels=1,
         batch_size=1,
         # training
         training=True,
@@ -136,7 +136,7 @@ def test_nn_comp_graph():
     Computational graph.
     """
 
-    A = Mul(c=1)
+    A = Mul(c=1, input=(1, 1, 1))
     B = Mul(c=3)
     C = Add(c=0.5)
     D = Pow(c=2)
@@ -145,10 +145,6 @@ def test_nn_comp_graph():
     A >> (B, C, D) >> E
 
     nn = NN(
-        # input:
-        width=1,
-        height=1,
-        channels=1,
         graph=Graph(A),
         # training:
         training=True,
@@ -191,7 +187,11 @@ def test_nn_xor():
         ([1, 1], 0),
     )
 
-    in_l = Linear(outputs=3, weight_init=WeightInitID.GLOROT_UNIFORM)
+    in_l = Linear(
+        outputs=3,
+        input=(1, 1, 2),
+        weight_init=WeightInitID.GLOROT_UNIFORM,
+    )
     loss_l = BCELoss()
     (
         in_l
@@ -202,10 +202,6 @@ def test_nn_xor():
     )
 
     nn = NN(
-        # input:
-        width=2,
-        height=1,
-        channels=1,
         graph=Graph(in_l),
         # training:
         training=True,

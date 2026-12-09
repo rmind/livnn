@@ -25,7 +25,7 @@
 #endif
 
 #define	_IMAGE_PRIVATE
-#include "tensor.h"
+#include "tensor_impl.h"
 #include "image.h"
 #include "utils.h"
 

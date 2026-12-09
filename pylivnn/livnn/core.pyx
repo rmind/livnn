@@ -18,6 +18,7 @@ from libcpp cimport bool
 from os import strerror
 
 from livnn.tensor_base cimport TensorBase
+from livnn.tensor_base import TensorDims
 from livnn.dataset_base cimport DatasetBase
 
 
@@ -132,6 +133,7 @@ cdef class OptimSpec:
 @cython.final
 cdef class LayerSpec:
     cdef layer_spec_t spec
+    cdef tensor_dims_t input_dims
     cdef weight_init_t weight_init
     cdef int index
 
@@ -144,6 +146,7 @@ cdef class LayerSpec:
         self,
         type: str | LayerType,
         label: Optional[str] = None,
+        input: Optional[TensorDims] = None,
         weight_init: Optional[WeightInitID] = None,
         kernel_size: Optional[int] = None,
         filters: Optional[int] = None,
@@ -205,6 +208,14 @@ cdef class LayerSpec:
             self._label = str(label).encode()
             self.spec.label = self._label
 
+        if input is not None:
+            # Input tensor dimensions (only for the input layers).
+            channels, height, width = input
+            self.input_dims.nchan = channels
+            self.input_dims.height = height
+            self.input_dims.width = width
+            self.spec.input = &self.input_dims
+
         if weight_init is not None:
             memset(&self.weight_init, 0, sizeof(weight_init_t))
             self.weight_init.param_init = weight_init
@@ -231,9 +242,6 @@ cdef class NNSpec:
 
     def __cinit__(
         self,
-        width: int,
-        height: int,
-        channels: int,
         batch_size: int,
         epochs: int,
         optimizer: OptimSpec,
@@ -242,9 +250,6 @@ cdef class NNSpec:
     ):
         memset(&self.spec, 0, sizeof(nn_spec_t))
 
-        self.spec.input_width = width
-        self.spec.input_height = height
-        self.spec.input_channels = channels
         self.spec.training_batch_size = batch_size
         self.spec.training_epochs = epochs
 

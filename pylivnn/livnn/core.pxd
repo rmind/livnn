@@ -9,7 +9,7 @@ from libc.string cimport memset
 from libc.stdint cimport uint32_t
 from libcpp cimport bool
 
-from livnn.tensor_base cimport tensor_t, TensorBase
+from livnn.tensor_base cimport tensor_t, tensor_dims_t, TensorBase
 from livnn.dataset_base cimport dataset_t
 
 
@@ -46,6 +46,7 @@ cdef extern from "<livnn/nn.h>":
         char *type
         char *label
 
+        const tensor_dims_t *input
         const weight_init_t *weight_init
 
         # Convolutional layer:
@@ -90,9 +91,6 @@ cdef extern from "<livnn/nn.h>":
 
     ctypedef struct nn_spec_t:
         uint32_t flags
-        unsigned input_width "input.width"
-        unsigned input_height "input.height"
-        unsigned input_channels "input.channels"
         unsigned training_batch_size "training.batch_size"
         unsigned training_epochs "training.epochs"
         optim_spec_t optimizer "training.optimizer"

@@ -189,6 +189,7 @@ nn_backprop(nn_t *nn, layer_t *initial_layer, tensor_t *initial_upstream_grad)
 
 			downstream_grad = deque_get(l->downstream_grads, i);
 			ASSERT(downstream_grad);
+			ASSERT(tensor_eq_dims(&downstream_grad->dims, &l->input));
 
 			// The edge layer is the downstream layer.
 			if (l->nparents) {
@@ -309,6 +310,7 @@ nn_train_epochs(nn_t *nn, dataset_t *ds)
 {
 	const nn_spec_t *spec = nn->spec;
 	training_ctx_t *ctx = &nn->training_ctx;
+	layer_t *input_layer = nn->graph.input;
 	int ret = -1;
 
 	ASSERT(nn->volumes_init);
@@ -329,7 +331,7 @@ nn_train_epochs(nn_t *nn, dataset_t *ds)
 		    "NN batch size and dataset batch size mismatch", NULL);
 		goto out;
 	}
-	if (!tensor_eq_dims(dataset_get_dims(ds), &nn->input)) {
+	if (!tensor_eq_dims(dataset_get_dims(ds), &input_layer->input)) {
 		nn_decl_errx(nn, NN_ERR_INVALID,
 		    "NN input dimensions and dataset item dimensions "
 		    "mismatch", NULL);

@@ -17,6 +17,7 @@ extern "C" {
 #endif
 
 struct tensor;
+struct tensor_dim;
 struct weights;
 
 /*
@@ -108,6 +109,11 @@ struct layer_spec {
 	const char *	type;
 	const char *	label;
 
+	/*
+	 * Input tensor dimensions.  Must be specified for the input
+	 * layers (i.e. layers without parents) and only for them.
+	 */
+	const struct tensor_dim *input;
 	const weight_init_t *weight_init;
 
 	union {
@@ -178,12 +184,6 @@ typedef struct {
 
 typedef struct {
 	uint32_t		flags;
-
-	struct {
-		unsigned	channels;
-		unsigned	height;
-		unsigned	width;
-	} input;
 
 	struct {
 		unsigned	batch_size;

@@ -23,6 +23,14 @@ training.
 - `WeightInitID.KAIMING_NORMAL` – Kaiming (He) normal initialization;
   typically used with ReLU and its variants.
 
+## Input dimensions
+
+Every layer accepts an optional `input` parameter: a `(channels, height,
+width)` tuple with the dimensions of a single input item.  It must be
+specified for the input layers (layers without incoming links) and only
+for them; the input dimensions of the other layers are derived from the
+preceding layers.
+
 ## General
 
 ### Convolutional
@@ -38,7 +46,7 @@ Where $C$ is the number of input channels, $K$ is the kernel size, $s$ is
 the stride and $k$ indexes the output filter (channel).
 
 ```python
-Conv2D(kernel_size, filters, padding=0, stride=1, label=None, weight_init=None)
+Conv2D(kernel_size, filters, padding=0, stride=1, label=None, input=None, weight_init=None)
 ```
 - `kernel_size` – size of the (square) convolution kernel.
 - `filters` – number of output filters (output channels).
@@ -56,7 +64,7 @@ O = W X + B
 ```
 
 ```python
-Linear(outputs, label=None, weight_init=None)
+Linear(outputs, label=None, input=None, weight_init=None)
 ```
 - `outputs` – number of output units.
 - `label` – optional name for the layer.
@@ -81,7 +89,7 @@ $\gamma$ (scale) and $\beta$ (shift) are learnable parameters. $\gamma$
 is initialized to 1 and $\beta$ to 0.
 
 ```python
-BatchNorm(decay=None, epsilon=None, force_stats_calc=False, label=None)
+BatchNorm(decay=None, epsilon=None, force_stats_calc=False, label=None, input=None)
 ```
 - `decay` – decay rate for the running (exponential moving average) mean
   and variance; defaults to `0.1`.
@@ -105,8 +113,8 @@ Where $R_{i,j}$ is the receptive field (pooling window) that maps to the
 output position $(i,j)$.
 
 ```python
-MaxPool(kernel_size, padding=0, stride=1, label=None)
-AvgPool(kernel_size, padding=0, stride=1, label=None)
+MaxPool(kernel_size, padding=0, stride=1, label=None, input=None)
+AvgPool(kernel_size, padding=0, stride=1, label=None, input=None)
 ```
 - `kernel_size` – size of the (square) pooling window.
 - `padding` – amount of zero-padding applied to the input.
@@ -127,12 +135,12 @@ Where $N$ is the number of incoming branches and $X^{(i)}$ is the input
 tensor from the $i$-th branch.
 
 ```python
-AggrSum(label=None)
+AggrSum(label=None, input=None)
 ```
 - `label` – optional name for the layer.
 
 ```python
-AggrMul(label=None)
+AggrMul(label=None, input=None)
 ```
 - `label` – optional name for the layer.
 
@@ -146,19 +154,19 @@ O = X^{c} \qquad \text{(power)}
 ```
 
 ```python
-Add(c, label=None)
+Add(c, label=None, input=None)
 ```
 - `c` – the constant added to the input.
 - `label` – optional name for the layer.
 
 ```python
-Mul(c, label=None)
+Mul(c, label=None, input=None)
 ```
 - `c` – the constant the input is multiplied by.
 - `label` – optional name for the layer.
 
 ```python
-Pow(c, label=None)
+Pow(c, label=None, input=None)
 ```
 - `c` – the exponent applied to the input.
 - `label` – optional name for the layer.
@@ -173,7 +181,7 @@ O = \sigma(X) = \frac{1}{1 + e^{-X}}
 ```
 
 ```python
-Sigmoid(label=None)
+Sigmoid(label=None, input=None)
 ```
 - `label` – optional name for the layer.
 
@@ -184,7 +192,7 @@ O = \tanh(X) = \frac{e^{X} - e^{-X}}{e^{X} + e^{-X}}
 ```
 
 ```python
-Tanh(label=None)
+Tanh(label=None, input=None)
 ```
 - `label` – optional name for the layer.
 
@@ -195,7 +203,7 @@ O = X \cdot \sigma(X) = \frac{X}{1 + e^{-X}}
 ```
 
 ```python
-SiLU(label=None)
+SiLU(label=None, input=None)
 ```
 - `label` – optional name for the layer.
 
@@ -206,7 +214,7 @@ O = \max(0, X)
 ```
 
 ```python
-ReLU(label=None)
+ReLU(label=None, input=None)
 ```
 - `label` – optional name for the layer.
 
@@ -219,7 +227,7 @@ O = \begin{cases} X & X > 0 \\ \alpha X & X \le 0 \end{cases}
 ```
 
 ```python
-LeakyReLU(label=None)
+LeakyReLU(label=None, input=None)
 ```
 - `label` – optional name for the layer.
 
@@ -231,7 +239,7 @@ O = \lambda \begin{cases} X & X > 0 \\ \alpha (e^{X} - 1) & X \le 0 \end{cases}
 ```
 
 ```python
-SELU(label=None)
+SELU(label=None, input=None)
 ```
 - `label` – optional name for the layer.
 
@@ -245,7 +253,7 @@ L = -\sum_i T_i \log(O_i)
 ```
 
 ```python
-SoftmaxCCELoss(label=None)
+SoftmaxCCELoss(label=None, input=None)
 ```
 - `label` – optional name for the layer.
 
@@ -257,7 +265,7 @@ L = -\big(T \log(O) + (1 - T) \log(1 - O)\big)
 ```
 
 ```python
-SigmoidBCELoss(label=None)
+SigmoidBCELoss(label=None, input=None)
 ```
 - `label` – optional name for the layer.
 
@@ -268,7 +276,7 @@ L = \frac{1}{N} \sum_{i=1}^{N} (T_i - X_i)^2
 ```
 
 ```python
-MSELoss(label=None)
+MSELoss(label=None, input=None)
 ```
 - `label` – optional name for the layer.
 
@@ -279,6 +287,6 @@ L = -\big(T \log(X) + (1 - T) \log(1 - X)\big)
 ```
 
 ```python
-BCELoss(label=None)
+BCELoss(label=None, input=None)
 ```
 - `label` – optional name for the layer.

@@ -38,6 +38,11 @@ vpu_addr_t	tensor_get_chan(tensor_t *, unsigned, unsigned);
 fpnum_t *	tensor_map_item(tensor_t *, unsigned);
 fpnum_t *	tensor_map_chan(tensor_t *, unsigned, unsigned);
 
+int		tensor_set_batchsize(tensor_t *, unsigned);
+
+bool		tensor_eq_dims(const tensor_dims_t *, const tensor_dims_t *);
+bool		tensor_is_zero(const tensor_dims_t *);
+
 void		tensor_print(const char *, tensor_t *);
 
 #endif

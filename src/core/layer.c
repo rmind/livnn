@@ -68,24 +68,35 @@ layer_create(nn_t *nn, const layer_spec_t *spec, unsigned flags,
 		goto err;
 	}
 	if ((layer->label = layer_make_label(layer)) == NULL) {
-		layer_destroy(layer);
-		return NULL;
+		goto err;
+	}
+	if (spec->input) {
+		if ((layer->flags & L_NN_IN) == 0) {
+			nn_decl_errx(nn, NN_ERR_INVALID,
+			    "input dimensions specified for non-input layer %s",
+			    layer->label);
+			goto err;
+		}
+		// Set the input tensor dimensions for an input layer.
+		memcpy(&layer->input, spec->input, sizeof(tensor_dims_t));
 	}
 	return layer;
 err:
-	free(layer);
+	layer_destroy(layer);
 	return NULL;
 }
 
 void
 layer_destroy(layer_t *layer)
 {
-	if (layer->ops->destroy) {
-		// Call the destructor with the context.
-		layer->ops->destroy(layer->ctx);
-	} else {
-		// Otherwise, free the context (if any).
-		free(layer->ctx);
+	if (layer->ops) {
+		if (layer->ops->destroy) {
+			// Call the destructor with the context.
+			layer->ops->destroy(layer->ctx);
+		} else {
+			// Otherwise, free the context (if any).
+			free(layer->ctx);
+		}
 	}
 	free(layer->label);
 	free(layer);

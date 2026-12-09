@@ -12,11 +12,12 @@ from tests.conftest import approx
 
 
 def get_basic_nn():
-    l = Linear(outputs=2, weight_init=WeightInitID.GLOROT_UNIFORM)
+    l = Linear(
+        outputs=2,
+        input=(1, 1, 1),
+        weight_init=WeightInitID.GLOROT_UNIFORM,
+    )
     nn = NN(
-        width=1,
-        height=1,
-        channels=1,
         batch_size=1,
         training=True,
         epochs=1,

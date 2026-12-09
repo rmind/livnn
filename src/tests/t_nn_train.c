@@ -90,6 +90,7 @@ nn_test_1(void)
 	static const layer_spec_t layer_spec[] = {
 		{
 			.type = "linear",
+			.input = &X_DIMS,
 			.outputs = 2,
 			.weight_init = &ws,
 		},
@@ -99,11 +100,6 @@ nn_test_1(void)
 		},
 	};
 	static const nn_spec_t spec1 = {
-		.input = {
-			.width = 3,
-			.height = 1,
-			.channels = 1,
-		},
 		.training = {
 			.batch_size = 1,
 			.epochs = 1,
@@ -211,6 +207,7 @@ nn_test_2(void)
 	static const layer_spec_t layer_spec[] = {
 		{
 			.type = "linear",
+			.input = &X_DIMS,
 			.outputs = 2,
 			.weight_init = &ws,
 		},
@@ -224,11 +221,6 @@ nn_test_2(void)
 		},
 	};
 	static const nn_spec_t spec1 = {
-		.input = {
-			.width = 3,
-			.height = 1,
-			.channels = 1,
-		},
 		.training = {
 			.batch_size = 2,
 			.epochs = 2,

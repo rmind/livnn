@@ -71,7 +71,6 @@ get_test_nn(void)
 		.sgd.momentum = 0.5,
 	};
 	static const nn_spec_t test_spec = {
-		.input = { 0 },
 		.layers = NULL,
 		.nlayers = 0,
 	};
@@ -151,19 +150,18 @@ store_load_test_2(void)
 	static const weight_init_t ws = {
 		.param_init_func = init_test_weights,
 	};
+	static const tensor_dims_t in_dims = {
+		.nchan = 1, .height = 1, .width = 3,
+	};
 	static const layer_spec_t layer_spec[] = {
 		{
 			.type = "linear",
+			.input = &in_dims,
 			.outputs = 2,
 			.weight_init = &ws,
 		},
 	};
 	static const nn_spec_t spec = {
-		.input = {
-			.width = 3,
-			.height = 1,
-			.channels = 1,
-		},
 		.training = {
 			.batch_size = 1,
 			.epochs = 1,

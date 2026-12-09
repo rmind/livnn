@@ -101,7 +101,6 @@ get_dummy_nn(void)
 		{ .type = "dummy" },
 	};
 	static const nn_spec_t test_spec = {
-		.input = { 0 },
 		.layers = ls,
 		.nlayers = __arraycount(ls),
 	};
