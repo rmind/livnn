@@ -154,6 +154,10 @@
 #define	__constructor		__attribute__((constructor))
 #endif
 
+#ifndef __constructor_p
+#define	__constructor_p(p)	__attribute__((constructor(p)))
+#endif
+
 #ifndef __destructor
 #define	__destructor		__attribute__((destructor))
 #endif

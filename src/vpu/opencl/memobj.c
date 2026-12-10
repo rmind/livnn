@@ -117,7 +117,7 @@ gpu_mem_unmap(vpu_addr_t *vm, void *addr)
 	    0, NULL, NULL);
 }
 
-static void __constructor
+static void __constructor_p(1000)
 mem_gpu_ops_register(void)
 {
 	static const vpu_mem_ops_t mem_cpu_ops = {

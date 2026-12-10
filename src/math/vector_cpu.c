@@ -267,7 +267,7 @@ vec_cpu_xaddc_div(vpu_addr_t *vx, const vpu_addr_t *vy, size_t n, fpnum_t c)
 	}
 }
 
-static void __constructor
+static void __constructor_p(1000)
 vec_cpu_ops_register(void)
 {
 	static const vec_ops_t vec_cpu_ops = {

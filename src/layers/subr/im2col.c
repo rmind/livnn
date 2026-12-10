@@ -74,10 +74,13 @@
 #include <stdio.h>
 #include <string.h>
 
+#define	_IM2COL_IMPL_PRIVATE
 #include "nn_impl.h"
 #include "layer.h"
 #include "layerops.h"
 #include "tensor.h"
+#include "vpu_impl.h"
+#include "vpu_cpu_impl.h"
 #include "utils.h"
 
 typedef void (*im2col_op_t)(fpnum_t * restrict, unsigned, unsigned,
@@ -181,15 +184,13 @@ im2col_common(fpnum_t * restrict im, const unsigned height,
 }
 
 /*
- * im2col: convert the image to columns, where each column is a "patch"
- * i.e. the receptive field used as an input for each convolution step.
- *
- * => Takes an input of height, width and channels (e.g. RGB).
- * => Produces a matrix of (C*K^2) rows and (H*W) columns.
+ * im2col_check_dims: validate that the column tensor has the shape which
+ * im2col() would produce for the given image tensor.
  */
-__hot_func void
-im2col(tensor_t *im, const unsigned ksize, const unsigned stride,
-    const unsigned pad, const unsigned dilation, tensor_t *col)
+void
+im2col_check_dims(const tensor_t *im, const unsigned ksize,
+    const unsigned stride, const unsigned pad, const unsigned dilation,
+    const tensor_t *col __unused)
 {
 	const tensor_dims_t *im_dims = &im->dims;
 	const unsigned col_height __unused = calc_spatial_dim(
@@ -204,10 +205,28 @@ im2col(tensor_t *im, const unsigned ksize, const unsigned stride,
 	// Check that the output tensor has the correct dimensions.
 	ASSERT(col->dims.height == ksize * ksize);
 	ASSERT(col->dims.width == col_height * col_width);
+}
+
+/*
+ * im2col: convert the image to columns, where each column is a "patch"
+ * i.e. the receptive field used as an input for each convolution step.
+ *
+ * => Takes an input of height, width and channels (e.g. RGB).
+ * => Produces a matrix of (C*K^2) rows and (H*W) columns.
+ */
+__hot_func static void
+cpu_im2col(tensor_t *im, const unsigned ksize, const unsigned stride,
+    const unsigned pad, const unsigned dilation, tensor_t *col)
+{
+	const tensor_dims_t *im_dims = &im->dims;
+
+	im2col_check_dims(im, ksize, stride, pad, dilation, col);
 
 	for (unsigned item = 0; item < im->batch_size; item++) {
-		fpnum_t * restrict im_v = tensor_map_item(im, item);
-		fpnum_t * restrict col_v = tensor_map_item(col, item);
+		const vpu_addr_t vim = tensor_get_item(im, item);
+		const vpu_addr_t vcol = tensor_get_item(col, item);
+		fpnum_t * restrict im_v = vpu_addr_to_ptr(&vim);
+		fpnum_t * restrict col_v = vpu_addr_to_ptr(&vcol);
 
 		im2col_common(im_v, im_dims->height, im_dims->width,
 		    im_dims->nchan, ksize, ksize, stride, pad, dilation,
@@ -223,41 +242,62 @@ im2col(tensor_t *im, const unsigned ksize, const unsigned stride,
  * Note: col2im corresponds to the derivative of im2col, therefore the
  * values should be summed.
  */
-__hot_func void
-col2im(tensor_t *col, const unsigned ksize, const unsigned stride,
+__hot_func static void
+cpu_col2im(tensor_t *col, const unsigned ksize, const unsigned stride,
     const unsigned pad, const unsigned dilation, tensor_t *im)
 {
-	/*
-	 * Calculate the expected dimensions using the *output* tensor.
-	 */
 	const tensor_dims_t *im_dims = &im->dims;
-	const unsigned col_height __unused = calc_spatial_dim(im_dims->height,
-	    ksize, pad, stride, dilation);
-	const unsigned col_width __unused = calc_spatial_dim(im_dims->width,
-	    ksize, pad, stride, dilation);
+	const vpu_addr_t vals = tensor_get_vals(im);
 	fpnum_t *v;
-
-	// Batch sizes and channels must match.
-	ASSERT(im->batch_size == col->batch_size);
-	ASSERT(im_dims->nchan == col->dims.nchan);
 
 	/*
 	 * Validate that the input tensor passed to im2col() would produce
 	 * the shape equal to the provided output tensor.
 	 */
-	ASSERT(col->dims.height == ksize * ksize);
-	ASSERT(col->dims.width == col_height * col_width);
+	im2col_check_dims(im, ksize, stride, pad, dilation, col);
 
 	// Clear the output tensor, as we will perform addition.
-	v = tensor_map_vals(im);
+	v = vpu_addr_to_ptr(&vals);
 	memset(v, 0, tensor_get_nbytes(im));
 
 	for (unsigned item = 0; item < col->batch_size; item++) {
-		fpnum_t * restrict col_v = tensor_map_item(col, item);
-		fpnum_t * restrict im_v = tensor_map_item(im, item);
+		const vpu_addr_t vcol = tensor_get_item(col, item);
+		const vpu_addr_t vim = tensor_get_item(im, item);
+		fpnum_t * restrict col_v = vpu_addr_to_ptr(&vcol);
+		fpnum_t * restrict im_v = vpu_addr_to_ptr(&vim);
 
 		im2col_common(im_v, im_dims->height, im_dims->width,
 		    im_dims->nchan, ksize, ksize, stride, pad, dilation,
 		    set_im_pixel, col_v);
 	}
+}
+
+/*
+ * Dispatch to the CPU or GPU implementation, depending on the VPU.
+ */
+
+void
+im2col(tensor_t *im, const unsigned ksize, const unsigned stride,
+    const unsigned pad, const unsigned dilation, tensor_t *col)
+{
+	const im2col_ops_t *ops = vpu_get_ops(V_IM2COL_OPS);
+	ops->im2col(im, ksize, stride, pad, dilation, col);
+}
+
+void
+col2im(tensor_t *col, const unsigned ksize, const unsigned stride,
+    const unsigned pad, const unsigned dilation, tensor_t *im)
+{
+	const im2col_ops_t *ops = vpu_get_ops(V_IM2COL_OPS);
+	ops->col2im(col, ksize, stride, pad, dilation, im);
+}
+
+static void __constructor_p(1000)
+im2col_cpu_ops_register(void)
+{
+	static const im2col_ops_t im2col_cpu_ops = {
+		.im2col		= cpu_im2col,
+		.col2im		= cpu_col2im,
+	};
+	vpu_register_ops(VPU_CPU, V_IM2COL_OPS, &im2col_cpu_ops, NULL);
 }

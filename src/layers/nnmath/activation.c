@@ -227,7 +227,7 @@ activations_get_func(activation_id_t id)
 	return &func_map[id];
 }
 
-static void __constructor
+static void __constructor_p(1000)
 activations_cpu_ops_register(void)
 {
 	static const activation_func_map_t func_map[] = {

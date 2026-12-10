@@ -68,7 +68,7 @@ cpu_mem_unmap(vpu_addr_t *vm, void *addr)
 	(void)addr; (void)vaddr;
 }
 
-static void __constructor
+static void __constructor_p(1000)
 mem_cpu_ops_register(void)
 {
 	static const vpu_mem_ops_t mem_cpu_ops = {

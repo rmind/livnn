@@ -225,7 +225,7 @@ vec_ocl_ops_load(vpu_t *vpu)
 	return vpu_opencl_load(vpu, prog, sizeof(prog), kernels, vec_ops);
 }
 
-static void __constructor
+static void __constructor_p(1000)
 vec_ocl_ops_register(void)
 {
 	static const vec_ops_t vec_ocl_ops = {

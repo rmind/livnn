@@ -271,7 +271,7 @@ vpu_errmsg(void)
  * Register the primary VPU -- the host CPU.
  */
 
-static void __constructor
+static void __constructor_p(2000)
 vpu_init(void)
 {
 	const char *s = getenv("LIVNN_VPU_DEVICE");
@@ -279,7 +279,10 @@ vpu_init(void)
 	vpu_t *vpu;
 
 	vpu_cpu_impl_register();
-	vpu = vpu_create(dev_id);
+	if ((vpu = vpu_create(dev_id)) == NULL) {
+		app_dbgx("failed to initialize VPU device %u", dev_id);
+		vpu = vpu_create(VPU_DEV_HOST);
+	}
 	vpu_set(vpu);
 }
 

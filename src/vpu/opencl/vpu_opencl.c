@@ -137,7 +137,7 @@ vpu_opencl_errmsg(void *ctx)
 	return vcl->cl_errmsg ? vcl->cl_errmsg : "unknown fatal OpenCL error";
 }
 
-static void __constructor
+static void __constructor_p(1000)
 vpu_opencl_impl_register(void)
 {
 	static const vpu_impl_ops_t vpu_opencl_ops = {

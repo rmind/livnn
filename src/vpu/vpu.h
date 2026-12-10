@@ -54,6 +54,7 @@ typedef struct vpu_mem vpu_mem_t;
 typedef struct {
 	/*
 	 * WARNING: Use vpu_mem_addr() and vpu_mem_addr_at() only.
+	 * Offset is in bytes.
 	 */
 	vpu_mem_t *	obj;
 	size_t		off;

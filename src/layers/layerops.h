@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025 Mindaugas Rasiukevicius <rmind at noxt eu>
+ * Copyright (c) 2025-2026 Mindaugas Rasiukevicius <rmind at noxt eu>
  * All rights reserved.
  *
  * Use is subject to license terms, as specified in the LICENSE file.
@@ -37,6 +37,24 @@ void	im2col(tensor_t *, const unsigned, const unsigned,
 
 void	col2im(tensor_t *, const unsigned, const unsigned,
 	    const unsigned, const unsigned, tensor_t *);
+
+#ifdef _IM2COL_IMPL_PRIVATE
+
+/*
+ * im2col/col2im operations structure (CPU or GPU implementation).
+ */
+typedef void (*im2col_func_t)(tensor_t *, const unsigned, const unsigned,
+    const unsigned, const unsigned, tensor_t *);
+
+typedef struct {
+	im2col_func_t	im2col;
+	im2col_func_t	col2im;
+} im2col_ops_t;
+
+void	im2col_check_dims(const tensor_t *, const unsigned, const unsigned,
+	    const unsigned, const unsigned, const tensor_t *);
+
+#endif
 
 /*
  * Softmax and loss functions.

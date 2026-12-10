@@ -113,7 +113,7 @@ activations_opencl_ops_load(vpu_t *vpu)
 	return vpu_opencl_load(vpu, prog, sizeof(prog), kernels, activation_ops);
 }
 
-static void __constructor
+static void __constructor_p(1000)
 activations_gpu_ops_register(void)
 {
 	static const activation_func_map_t func_map[] = {
