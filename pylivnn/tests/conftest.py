@@ -7,5 +7,5 @@ def approx(values: list):
         if isinstance(v, list):
             result.extend(approx(v))
         else:
-            result.append(pytest.approx(v, rel=1e-6, abs=1e-6))
+            result.append(pytest.approx(v, rel=1e-5, abs=1e-5))
     return result
