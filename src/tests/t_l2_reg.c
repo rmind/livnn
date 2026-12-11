@@ -36,7 +36,6 @@ verify_l2_reg(nn_t *nn)
 		0.9866818, 1.9840967,
 	};
 	layer_t *l;
-	weights_param_t w, b;
 
 	l = nn_lookup_layer(nn, 0);
 	TASSERT(l);
@@ -46,11 +45,8 @@ verify_l2_reg(nn_t *nn)
 	TASSERT(l->local_grads);
 
 	// Verify the updated weights.
-	w = weights_get(l->weights, W_PARAM_0);
-	TASSERT(validate_vec_eq(&w.values, e_w, w.size));
-
-	b = weights_get(l->weights, W_PARAM_1);
-	TASSERT(validate_vec_eq(&b.values, e_b, b.size));
+	TASSERT(validate_weights(l->weights, W_PARAM_0, e_w, sizeof(e_w)));
+	TASSERT(validate_weights(l->weights, W_PARAM_1, e_b, sizeof(e_b)));
 
 	// Verify the loss
 	TASSERT(fpnum_nearly_eq(nn->training_ctx.loss, 0.332908));

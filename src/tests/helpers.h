@@ -32,6 +32,8 @@ layer_t *	get_dummy_layer(nn_t *);
 bool		validate_vec_eq(vpu_addr_t *, const fpnum_t *, size_t);
 bool		validate_tensor(tensor_t *, unsigned, unsigned, unsigned,
 		    unsigned, const fpnum_t *, size_t);
+bool		validate_weights(const weights_t *, weights_id_t,
+		    const fpnum_t *, size_t);
 
 tensor_t *	create_test_tensor(unsigned, unsigned, unsigned, unsigned,
 		    const fpnum_t *);

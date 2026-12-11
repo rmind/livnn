@@ -389,7 +389,6 @@ batch_norm_backprop_test_3(void)
 	dataset_t *ds;
 	layer_t *l;
 	tensor_t *dx;
-	weights_param_t w;
 
 	ds = get_test_dataset(4, &X_DIMS, VEC(X),
 	    __arraycount(X), VEC(TARGETS), 2);
@@ -401,26 +400,20 @@ batch_norm_backprop_test_3(void)
 	// Feed-forward output
 	TASSERT(validate_tensor(l->output, 4, 2, 1, 1, VEC(out), sizeof(out)));
 
-	// Local gradients
-	w = weights_get(l->local_grads, W_PARAM_0);  // dgamma
-	TASSERT(w.size == __arraycount(g_grad));
-	TASSERT(validate_vec_eq(&w.values, g_grad, w.size));
-
-	w = weights_get(l->local_grads, W_PARAM_1);  // dbeta
-	TASSERT(w.size == __arraycount(b_grad));
-	TASSERT(validate_vec_eq(&w.values, b_grad, w.size));
+	// Local gradients: dgamma and dbeta
+	TASSERT(validate_weights(l->local_grads, W_PARAM_0,
+	    g_grad, sizeof(g_grad)));
+	TASSERT(validate_weights(l->local_grads, W_PARAM_1,
+	    b_grad, sizeof(b_grad)));
 
 	dx = layer_get_gradient(l, 0);
 	TASSERT(validate_tensor(dx, 4, 2, 1, 1, VEC(x_grad), sizeof(x_grad)));
 
-	// Updated weights
-	w = weights_get(l->weights, W_PARAM_0);  // gamma
-	TASSERT(w.size == __arraycount(expected_gamma));
-	TASSERT(validate_vec_eq(&w.values, expected_gamma, w.size));
-
-	w = weights_get(l->weights, W_PARAM_1);  // beta
-	TASSERT(w.size == __arraycount(expected_beta));
-	TASSERT(validate_vec_eq(&w.values, expected_beta, w.size));
+	// Updated weights: gamma and beta
+	TASSERT(validate_weights(l->weights, W_PARAM_0,
+	    expected_gamma, sizeof(expected_gamma)));
+	TASSERT(validate_weights(l->weights, W_PARAM_1,
+	    expected_beta, sizeof(expected_beta)));
 
 	nn_destroy(nn);
 	dataset_destroy(ds);

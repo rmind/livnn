@@ -147,7 +147,7 @@ get_vmem_from_array(const float *x, size_t n)
 
 	vm = vpu_mem_addr(vobj);
 	ret = vpu_mem_copyin(x, &vm, n * sizeof(float));
-	ASSERT(ret == 0);
+	TASSERT(ret == 0);
 
 	vpu_sync();
 	return vm;

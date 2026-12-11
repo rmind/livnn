@@ -49,7 +49,7 @@ verify_test_nn(nn_t *nn, const tensor_dims_t *dims,
 
 		l_out = nn_lookup_layer(nn, out_layer_idx);
 		result = layer_get_output(l_out);
-		ASSERT(result);
+		TASSERT(result);
 
 		TASSERT(tensor_get_size(result) == 1);
 		tensor_copyout(result, &result_val);
@@ -59,9 +59,9 @@ verify_test_nn(nn_t *nn, const tensor_dims_t *dims,
 		 * Allow up to 1% error margin.
 		 */
 		if ((unsigned)targets[i] == 1) {
-			ASSERT(result_val > 0.99);
+			TASSERT(result_val > 0.99);
 		} else {
-			ASSERT(result_val < 0.01);
+			TASSERT(result_val < 0.01);
 		}
 
 		tensor_destroy(in);

@@ -43,16 +43,16 @@ test_sgd(void)
 	v0 = weights_get_values(w, W_PARAM_0);
 	vpu_mem_copyin(W0, &v0, sizeof(W0));
 
-	ASSERT(weights_get(w, W_PARAM_1).size == 0);
+	TASSERT(weights_get(w, W_PARAM_1).size == 0);
 
 	v2 = weights_get_values(w, W_PARAM_2);
 	vpu_mem_copyin(W2, &v2, sizeof(W2));
 
 	ctx = optimizer_create(&spec);
-	ASSERT(ctx);
+	TASSERT(ctx);
 
 	ret = optimizer_wstate_init(ctx, w);
-	ASSERT(ret == 0);
+	TASSERT(ret == 0);
 
 	optimizer_update(ctx, dw, w);
 	TASSERT(vpu_sync() == 0);
@@ -103,10 +103,10 @@ test_adamw(void)
 	int ret;
 
 	ctx = optimizer_create(&spec);
-	ASSERT(ctx);
+	TASSERT(ctx);
 
 	ret = optimizer_wstate_init(ctx, w);
-	ASSERT(ret == 0);
+	TASSERT(ret == 0);
 
 	/*
 	 * Update (first iteration).
@@ -159,11 +159,11 @@ test_optim_algo_serialize(const optim_spec_t *spec, const fpnum_t *expected_w)
 	 */
 	optim_1 = optimizer_create(spec);
 	ret = optimizer_wstate_init(optim_1, w1);
-	ASSERT(ret == 0);
+	TASSERT(ret == 0);
 
 	optim_2 = optimizer_create(spec);
 	ret = optimizer_wstate_init(optim_2, w2);
-	ASSERT(ret == 0);
+	TASSERT(ret == 0);
 
 	// Update #1, but NOT #2; copy the new W1 values to W2.
 	optimizer_update(optim_1, dw, w1);
@@ -186,7 +186,7 @@ test_optim_algo_serialize(const optim_spec_t *spec, const fpnum_t *expected_w)
 	 */
 	optimizer_update(optim_1, dw, w1);
 	optimizer_update(optim_2, dw, w2);
-	ASSERT(vpu_sync() == 0);
+	TASSERT(vpu_sync() == 0);
 
 	/*
 	 * Expected:

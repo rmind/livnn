@@ -311,7 +311,7 @@ test_image_augment(void)
 
 	dataset_augment_init(&spec);
 	img_tr = image_augment(img, &spec);
-	ASSERT(img_tr);
+	TASSERT(img_tr);
 
 	image_write_ppm(img_tr, "test_image_au_cutout.ppm");
 	image_release(img_tr);

@@ -37,7 +37,6 @@ verify_test_1(nn_t *nn)
 		0.9810000062, 1.9630000591
 	};
 	layer_t *l;
-	weights_param_t w, b;
 
 	l = nn_lookup_layer(nn, 0);
 	TASSERT(l);
@@ -47,22 +46,12 @@ verify_test_1(nn_t *nn)
 	TASSERT(l->local_grads);
 
 	// Verify local gradients.
-	w = weights_get(l->local_grads, W_PARAM_0);
-	TASSERT(w.size == __arraycount(dw));
-	TASSERT(validate_vec_eq(&w.values, dw, w.size));
-
-	b = weights_get(l->local_grads, W_PARAM_1);
-	TASSERT(b.size == __arraycount(db));
-	TASSERT(validate_vec_eq(&b.values, db, b.size));
+	TASSERT(validate_weights(l->local_grads, W_PARAM_0, dw, sizeof(dw)));
+	TASSERT(validate_weights(l->local_grads, W_PARAM_1, db, sizeof(db)));
 
 	// Verify the updated weights.
-	w = weights_get(l->weights, W_PARAM_0);
-	TASSERT(w.size == __arraycount(uw));
-	TASSERT(validate_vec_eq(&w.values, uw, w.size));
-
-	b = weights_get(l->weights, W_PARAM_1);
-	TASSERT(b.size == __arraycount(ub));
-	TASSERT(validate_vec_eq(&b.values, ub, b.size));
+	TASSERT(validate_weights(l->weights, W_PARAM_0, uw, sizeof(uw)));
+	TASSERT(validate_weights(l->weights, W_PARAM_1, ub, sizeof(ub)));
 
 	// Verify the loss
 	TASSERT(fpnum_nearly_eq(nn->training_ctx.loss, 8.650000));
@@ -145,7 +134,6 @@ verify_test_2(nn_t *nn)
 		0.9938741, 1.9982329
 	};
 	layer_t *l;
-	weights_param_t w, b;
 
 	l = nn_lookup_layer(nn, 1);
 	TASSERT(l);
@@ -157,22 +145,12 @@ verify_test_2(nn_t *nn)
 	l = nn_lookup_layer(nn, 0);
 	TASSERT(l->local_grads);
 
-	w = weights_get(l->local_grads, W_PARAM_0);
-	TASSERT(w.size == __arraycount(dw));
-	TASSERT(validate_vec_eq(&w.values, dw, w.size));
-
-	b = weights_get(l->local_grads, W_PARAM_1);
-	TASSERT(b.size == __arraycount(db));
-	TASSERT(validate_vec_eq(&b.values, db, b.size));
+	TASSERT(validate_weights(l->local_grads, W_PARAM_0, dw, sizeof(dw)));
+	TASSERT(validate_weights(l->local_grads, W_PARAM_1, db, sizeof(db)));
 
 	// Verify the updated weights.
-	w = weights_get(l->weights, W_PARAM_0);
-	TASSERT(w.size == __arraycount(uw));
-	TASSERT(validate_vec_eq(&w.values, uw, w.size));
-
-	b = weights_get(l->weights, W_PARAM_1);
-	TASSERT(b.size == __arraycount(ub));
-	TASSERT(validate_vec_eq(&b.values, ub, b.size));
+	TASSERT(validate_weights(l->weights, W_PARAM_0, uw, sizeof(uw)));
+	TASSERT(validate_weights(l->weights, W_PARAM_1, ub, sizeof(ub)));
 
 	// Verify the loss
 	TASSERT(fpnum_nearly_eq(nn->training_ctx.loss, 0.957742));

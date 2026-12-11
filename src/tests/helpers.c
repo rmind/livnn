@@ -185,6 +185,21 @@ validate_tensor(tensor_t *t, unsigned b, unsigned c, unsigned h,
  * Weight helpers.
  */
 
+bool
+validate_weights(const weights_t *w, weights_id_t id,
+    const fpnum_t *expected_vals, size_t e_nbytes)
+{
+	weights_param_t param = weights_get(w, id);
+	const size_t n = e_nbytes / sizeof(fpnum_t);
+
+	if (param.size != n) {
+		fprintf(stderr, "weights param %d: size %zu, expected %zu\n",
+		    id, param.size, n);
+		return false;
+	}
+	return validate_vec_eq(&param.values, expected_vals, n);
+}
+
 weights_t *
 create_weights_aux(const fpnum_t *weights, size_t w_nbytes,
     const fpnum_t *bias, size_t b_nbytes, const fpnum_t *aux, size_t a_nbytes)
@@ -261,14 +276,14 @@ run_layer_test(const layer_spec_t *spec, tensor_t *in, weights_t *weights,
 	nn = get_dummy_nn();
 	l = layer_create(nn, spec, 0, 0, 0, 0);
 	ret = l->ops->init(l->ctx, in->batch_size, &in->dims, &out_dims);
-	ASSERT(ret == 0);
+	TASSERT(ret == 0);
 
 	out = tensor_create(in->batch_size, &out_dims);
 	ret = l->ops->forw_prop(l->ctx, NULL, in, out, weights);
 	TASSERT(ret == 0);
 
 	ret = vpu_sync();
-	ASSERT(ret == 0);
+	TASSERT(ret == 0);
 
 	TASSERT(validate_tensor(out, b, c, h, w, e, e_nbytes));
 	if (weights) {
@@ -301,11 +316,11 @@ run_layer_backprop_test(const layer_spec_t *spec, tensor_t *in,
 
 	l = layer_create(nn, spec, 0, 0, 0, 0);
 	ret = l->ops->init(l->ctx, in->batch_size, &in->dims, &out_dims);
-	ASSERT(ret == 0);
+	TASSERT(ret == 0);
 
 	ret = l->ops->init_back_prop ? l->ops->init_back_prop(l->ctx,
 	    in->batch_size, &in->dims, &out_dims) : 0;
-	ASSERT(ret == 0);
+	TASSERT(ret == 0);
 
 	/* Feed-forward. */
 	out = tensor_create(in->batch_size, &out_dims);
@@ -313,7 +328,7 @@ run_layer_backprop_test(const layer_spec_t *spec, tensor_t *in,
 	TASSERT(ret == 0);
 
 	ret = vpu_sync();
-	ASSERT(ret == 0);
+	TASSERT(ret == 0);
 
 	if (l->ops->flags & LI_SAVE_X_REF) {
 		l->input_x_ref = in;
@@ -328,7 +343,7 @@ run_layer_backprop_test(const layer_spec_t *spec, tensor_t *in,
 	}
 
 	iter = layer_iter_mock(l);
-	ASSERT(iter);
+	TASSERT(iter);
 
 	/* Run backpropagation; get the gradients. */
 	out_grad = tensor_create(in->batch_size, &in->dims);
@@ -336,7 +351,7 @@ run_layer_backprop_test(const layer_spec_t *spec, tensor_t *in,
 	TASSERT(ret == 0);
 
 	ret = vpu_sync();
-	ASSERT(ret == 0);
+	TASSERT(ret == 0);
 
 	/* Validate the downstream gradient. */
 	TASSERT(basic_validate_tensor(out_grad, x_grad, x_grad_nbytes));
@@ -347,7 +362,7 @@ run_layer_backprop_test(const layer_spec_t *spec, tensor_t *in,
 	count = 0;
 	va_start(ap, x_grad_nbytes);
 	while ((expected_vals = va_arg(ap, void *)) != NULL) {
-		const size_t esize = va_arg(ap, unsigned) / sizeof(fpnum_t);
+		const size_t esize = va_arg(ap, size_t) / sizeof(fpnum_t);
 		// If inspecting W_PARAM_AUX, then look into l->weights.
 		weights_param_t grad = (count == 2)
 		    ? weights_get(weights, count)
@@ -397,7 +412,7 @@ run_loss_test(const layer_spec_t *spec, tensor_t *in,
 
 	l = layer_create(nn, spec, 0, 0, 0, 0);
 	ret = l->ops->init(l->ctx, in->batch_size, &in->dims, &out_dims);
-	ASSERT(ret == 0);
+	TASSERT(ret == 0);
 
 	out = tensor_create(in->batch_size, &out_dims);
 	ret = l->ops->forw_prop(l->ctx, NULL, in, out, NULL);
@@ -405,13 +420,13 @@ run_loss_test(const layer_spec_t *spec, tensor_t *in,
 	TASSERT(!e || basic_validate_tensor(out, e, nbytes));
 
 	ret = vpu_sync();
-	ASSERT(ret == 0);
+	TASSERT(ret == 0);
 
 	if (l->ops->flags & LI_SAVE_X_REF) {
 		l->input_x_ref = in;
 	}
 
-	ASSERT(l->ops->compute_loss);
+	TASSERT(l->ops->compute_loss);
 	grad = tensor_create(in->batch_size, &in->dims);
 	loss = l->ops->compute_loss(l->ctx, l, out, targets, grad);
 	TASSERT(basic_validate_tensor(grad, e_grad, nbytes));
@@ -493,7 +508,7 @@ backprop_test_nn(const nn_spec_t *spec, tensor_t *in,
 
 	l = nn_lookup_layer(nn, 0);
 	ret = nn_feed_forward(nn, l, in);
-	ASSERT(ret == 0);
+	TASSERT(ret == 0);
 
 	l = nn_lookup_layer(nn, l_index);
 	ret = nn_backprop(nn, l, loss_grad);

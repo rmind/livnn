@@ -30,7 +30,7 @@ walk(layer_graph_t *graph, unsigned di, FILE *fp)
 		if (n) {
 			fprintf(fp, "[->");
 			for (unsigned i = 0; i < n; i++) {
-				ASSERT(links[i]);
+				TASSERT(links[i]);
 				fprintf(fp, " %s", links[i]->spec->label);
 			}
 			fprintf(fp, "]");

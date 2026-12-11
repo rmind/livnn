@@ -179,7 +179,6 @@ store_load_test_2(void)
 	static const fpnum_t uw[] = { 0.0, 0.4, 0.2, 0.6, 0.4, 0.8 };
 	static const fpnum_t ub[] = { -2, -2 };
 	size_t os_nbytes;
-	weights_param_t w, b;
 	nn_t *nn0, *nn1;
 	weights_t *dw;
 	void *state;
@@ -222,13 +221,8 @@ store_load_test_2(void)
 	l = nn_lookup_layer(nn1, 0);
 	TASSERT(l->local_grads);
 
-	w = weights_get(l->weights, W_PARAM_0);
-	TASSERT(w.size == __arraycount(uw));
-	TASSERT(validate_vec_eq(&w.values, uw, w.size));
-
-	b = weights_get(l->weights, W_PARAM_1);
-	TASSERT(b.size == __arraycount(ub));
-	TASSERT(validate_vec_eq(&b.values, ub, b.size));
+	TASSERT(validate_weights(l->weights, W_PARAM_0, uw, sizeof(uw)));
+	TASSERT(validate_weights(l->weights, W_PARAM_1, ub, sizeof(ub)));
 
 	/*
 	 * Verify the optimizer state.
