@@ -73,8 +73,6 @@
 #include "utils.h"
 
 typedef struct {
-	nn_t *		nn;
-
 	/* Hyper-parameters concerning this layer. */
 	unsigned	kernel_size;
 	unsigned	filters;
@@ -87,12 +85,6 @@ typedef struct {
 	 * It is also (re)used during the backpropagation.
 	 */
 	tensor_t *	cols;
-
-	struct {
-		/* Variables saved for the backprop. */
-		tensor_t *		in;
-		weights_t *		w;
-	} backprop;
 } conv_layer_t;
 
 static void *
@@ -114,7 +106,6 @@ conv_create(nn_t *nn, const layer_spec_t *spec)
 	if ((layer = calloc(1, sizeof(conv_layer_t))) == NULL) {
 		return NULL;
 	}
-	layer->nn = nn;
 
 	/*
 	 * Obtain hyperparameters.
@@ -348,13 +339,6 @@ conv_forward(void *ctx, const layer_iter_t *,
 
 		vpu_flush();
 	}
-
-	if (nn_backprop_enabled(layer->nn)) {
-		/* Save the inputs for backpropagation. */
-		layer->backprop.in = in;
-		layer->backprop.w = wp;
-	}
-
 	return 0;
 }
 
@@ -451,35 +435,31 @@ conv_forward(void *ctx, const layer_iter_t *,
  * of loss w.r.t. current layer's input (∂L/∂X).
  */
 static int
-conv_backprop(void *ctx, const layer_iter_t *, tensor_t *upstream_grad,
+conv_backprop(void *ctx, const layer_iter_t *iter, tensor_t *upstream_grad,
     tensor_t *downstream_grad, weights_t *grads)
 {
 	conv_layer_t * const layer = ctx;
-	const tensor_t *x = layer->backprop.in;
-	weights_param_t w = weights_get(layer->backprop.w, W_PARAM_WEIGHTS);
+	layer_t *l = layer_iter_getlayer(iter);
+	const weights_t *wp = layer_get_w(l);
+	weights_param_t w = weights_get(wp, W_PARAM_WEIGHTS);
 	weights_param_t w_grad = weights_get(grads, W_PARAM_WEIGHTS);
 	weights_param_t b_grad = weights_get(grads, W_PARAM_BIAS);
 	vpu_addr_t b_grad_acc = weights_get_accbuf(grads, W_PARAM_BIAS);
-	tensor_t *cols, *dx_cols;
+	tensor_t *x, *cols, *dx_cols;
 
 	/*
 	 * Reuse the im2col(X) tensor computed during the forward pass.
-	 * The tensor will then be used as a temporary buffer and thus
-	 * it will be rewritten.  Therefore:
+	 * The tensor will then be used as a temporary buffer and thus it
+	 * will be rewritten.
 	 *
-	 * - ∂L/∂W must be computed before ∂L/∂X.
-	 * - Backpropagation pass is possible only once.
+	 * Therefore, ∂L/∂W must be computed before ∂L/∂X.
 	 */
 	cols = layer->cols;
 	dx_cols = cols;
 
-	if (!x) {
-		nn_decl_errx(layer->nn, NN_ERR_INVALID,
-		    "conv2d backpropagation can be invoked only once "
-		    "after the forward pass", NULL);
+	if ((x = layer_get_x(l)) == NULL) {
 		return -1;
 	}
-	layer->backprop.in = NULL;
 
 	ASSERT(x->dims.nchan == cols->dims.nchan);
 	ASSERT(cols->dims.height * cols->dims.nchan * layer->filters == w.size);
@@ -617,7 +597,7 @@ conv_layer_register(void)
 {
 	static const layer_ops_t ops = {
 		.type = "conv2d",
-		.flags = LI_GRADS_ACCBUF,
+		.flags = LI_SAVE_X_REF | LI_GRADS_ACCBUF,
 		.create = conv_create,
 		.destroy = conv_destroy,
 		.init = conv_init,

@@ -53,11 +53,6 @@ typedef struct {
 	vpu_mem_t *	tmp_vars;
 
 	nn_t *		nn;
-	struct {
-		/* Variables saved for backpropagation. */
-		tensor_t *	in;
-		weights_t *	w;
-	} backprop;
 } bn_layer_t;
 
 #define	W_PARAM_GAMMA	W_PARAM_0
@@ -346,21 +341,15 @@ batch_norm_forward(void *ctx, const layer_iter_t *,
 		}
 		vpu_flush();
 	}
-
-	if (nn_backprop_enabled(layer->nn)) {
-		/* Save the inputs for backpropagation. */
-		layer->backprop.in = in;
-		layer->backprop.w = w;
-	}
 	return 0;
 }
 
 static inline void
-mini_batch_backprop(bn_layer_t *layer, const unsigned c,
+mini_batch_backprop(bn_layer_t *layer, const unsigned c, tensor_t *x,
     tensor_t *upstream_grad, tensor_t *downstream_grad_buf,
     vpu_addr_t *dgamma_c, vpu_addr_t *dbeta_c)
 {
-	tensor_t *x = layer->backprop.in, *x_norm_buf = downstream_grad_buf;
+	tensor_t *x_norm_buf = downstream_grad_buf;
 	const size_t cvol = tensor_get_cvolume(upstream_grad);
 	fpnum_t inv_stddev = 1.0 / sqrtf(layer->variance[c] + layer->epsilon);
 	const fpnum_t mean = layer->mean[c];
@@ -410,18 +399,24 @@ mini_batch_backprop(bn_layer_t *layer, const unsigned c,
 }
 
 static int
-batch_norm_backprop(void *ctx, const layer_iter_t *,
+batch_norm_backprop(void *ctx, const layer_iter_t *iter,
     tensor_t *upstream_grad, tensor_t *downstream_grad, weights_t *grads)
 {
 	bn_layer_t *layer = ctx;
-	tensor_t *x = layer->backprop.in;
-	fpnum_t *gamma = weights_map_values(layer->backprop.w, W_PARAM_GAMMA);
+	layer_t *l = layer_iter_getlayer(iter);
+	weights_t *w = layer_get_w(l);
+	fpnum_t *gamma = weights_map_values(w, W_PARAM_GAMMA);
 	vpu_addr_t dgamma = weights_get_values(grads, W_PARAM_GAMMA);
 	vpu_addr_t dbeta = weights_get_values(grads, W_PARAM_BETA);
 	const unsigned nchan = upstream_grad->dims.nchan;
 	const size_t cvol = tensor_get_cvolume(upstream_grad);
 	const size_t batch_size = upstream_grad->batch_size;
 	const size_t m = batch_size * cvol;
+	tensor_t *x;
+
+	if ((x = layer_get_x(l)) == NULL) {
+		return -1;
+	}
 
 	/*
 	 * Derivatives are defined in Ioffe & Szegedy (2015), page 4.
@@ -435,7 +430,7 @@ batch_norm_backprop(void *ctx, const layer_iter_t *,
 		/*
 		 * Calculating ∂L/∂γ and ∂L/∂β.
 		 */
-		mini_batch_backprop(layer, chan, upstream_grad,
+		mini_batch_backprop(layer, chan, x, upstream_grad,
 		    downstream_grad, &vdgamma_c, &vdbeta_c);
 		vpu_mem_copyout(&vdgamma_c, &dgamma_c, sizeof(float));
 		vpu_mem_copyout(&vdbeta_c, &dbeta_c, sizeof(float));
@@ -499,6 +494,7 @@ batch_norm_layer_register(void)
 {
 	static const layer_ops_t ops = {
 		.type = "batch-norm",
+		.flags = LI_SAVE_X_REF,
 		.create = batch_norm_create,
 		.destroy = batch_norm_destroy,
 		.init = batch_norm_init,

@@ -36,12 +36,6 @@ typedef struct {
 	activation_func_t	activation_func;
 	activation_func_t	grad_func;
 	activation_id_t		id;
-	nn_t *			nn;
-
-	struct {
-		/* Variables saved for backpropagation. */
-		tensor_t *	in;
-	} backprop;
 } activation_layer_t;
 
 /*
@@ -66,7 +60,6 @@ activation_create(nn_t *nn, const layer_spec_t *spec)
 	if ((layer = calloc(1, sizeof(activation_layer_t))) == NULL) {
 		return NULL;
 	}
-	layer->nn = nn;
 	layer->id = spec->activation;
 	layer->activation_func = fm_item->activation_func;
 	layer->grad_func = fm_item->grad_func;
@@ -96,27 +89,28 @@ activation_forward(void *ctx, const layer_iter_t *,
 	ASSERT(tensor_get_size(out) == len);
 	layer->activation_func(&v_in, &v_out, len);
 
-	if (nn_backprop_enabled(layer->nn)) {
-		layer->backprop.in = in;
-	}
 	return 0;
 }
 
 static int
-activation_backprop(void *ctx, const layer_iter_t *,
+activation_backprop(void *ctx, const layer_iter_t *iter,
     tensor_t *upstream_grad, tensor_t *downstream_grad, weights_t *)
 {
-	const activation_layer_t *layer = ctx;
-	tensor_t *in = layer->backprop.in;  // X
+	activation_layer_t *layer = ctx;
 	const size_t len = tensor_get_size(upstream_grad);
-	vpu_addr_t v_in = tensor_get_vals(in);
-	vpu_addr_t v_grad;
+	vpu_addr_t v_in, v_grad;
+	tensor_t *x;
 
 	if (!downstream_grad) {
 		// Such network wouldn't make sense, but handle gracefully.
 		return 0;
 	}
-	ASSERT(tensor_eq_dims(&downstream_grad->dims, &in->dims));
+	if ((x = layer_get_x(layer_iter_getlayer(iter))) == NULL) {
+		return -1;
+	}
+	v_in = tensor_get_vals(x);
+
+	ASSERT(tensor_eq_dims(&downstream_grad->dims, &x->dims));
 	ASSERT(tensor_get_size(downstream_grad) == len);
 
 	// Just copy over ∂L/∂O, as it will be multiplied by the derivative.
@@ -146,6 +140,7 @@ activation_layer_register(void)
 {
 	static const layer_ops_t ops = {
 		.type = "activation",
+		.flags = LI_SAVE_X_REF,
 		.create = activation_create,
 		.init = activation_init,
 		.forw_prop = activation_forward,

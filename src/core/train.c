@@ -234,7 +234,7 @@ backprop_minibatch(nn_t *nn, dataset_batch_t *batch, layer_t *l)
 	 * The loss gradient (∂L/∂O) becomes the first upstream gradient.
 	 * It is also sometimes called "delta".
 	 */
-	ctx->loss = l->ops->compute_loss(l->ctx, scores, tvec, grad);
+	ctx->loss = l->ops->compute_loss(l->ctx, l, scores, tvec, grad);
 
 	/*
 	 * Run the backpropagation, starting with the loss layer and

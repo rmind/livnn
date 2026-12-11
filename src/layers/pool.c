@@ -33,28 +33,21 @@
 #include "utils.h"
 
 typedef struct {
-	nn_t *		nn;
 	unsigned	kernel_size;
 	unsigned	stride;
 	unsigned	padding;
-
-	struct {
-		/* Saved for backpropagation. */
-		tensor_t *	in;
-	} backprop;
 } pool_layer_t;
 
 typedef fpnum_t (*pool_func_t)(const fpnum_t, const fpnum_t);
 
 static void *
-pool_create(nn_t *nn, const layer_spec_t *spec)
+pool_create(nn_t *, const layer_spec_t *spec)
 {
 	pool_layer_t *layer;
 
 	if ((layer = calloc(1, sizeof(pool_layer_t))) == NULL) {
 		return NULL;
 	}
-	layer->nn = nn;
 
 	layer->kernel_size = spec->kernel_size;
 	layer->padding =
@@ -188,10 +181,6 @@ pool_forward(pool_layer_t *layer, const fpnum_t acc_init_val,
 			    x, &in->dims, &out->dims, v_out);
 		}
 	}
-
-	if (nn_backprop_enabled(layer->nn)) {
-		layer->backprop.in = in;
-	}
 	return 0;
 }
 
@@ -284,18 +273,23 @@ maxpool_backprop_c(const pool_layer_t *layer, const tensor_dims_t *in,
 }
 
 static int
-maxpool_backprop(void *ctx, const layer_iter_t *, tensor_t *upstream_grad,
+maxpool_backprop(void *ctx, const layer_iter_t *iter, tensor_t *upstream_grad,
     tensor_t *downstream_grad, weights_t *)
 {
 	pool_layer_t *layer = ctx;
-	tensor_t *in = layer->backprop.in;
-	const tensor_dims_t *idims = &in->dims;
-	const tensor_dims_t *odims = &upstream_grad->dims;
+	const tensor_dims_t *odims = tensor_dims(upstream_grad);
+	const tensor_dims_t *idims;
+	tensor_t *x;
 
-	for (unsigned item = 0; item < in->batch_size; item++) {
+	if ((x = layer_get_x(layer_iter_getlayer(iter))) == NULL) {
+		return -1;
+	}
+	idims = tensor_dims(x);
+
+	for (unsigned item = 0; item < x->batch_size; item++) {
 		for (unsigned c = 0; c < idims->nchan; c++) {
 			fpnum_t *dl = tensor_map_chan(upstream_grad, item, c);
-			fpnum_t *in_x = tensor_map_chan(in, item, c);
+			fpnum_t *in_x = tensor_map_chan(x, item, c);
 			fpnum_t *dx = tensor_map_chan(downstream_grad, item, c);
 
 			maxpool_backprop_c(layer, idims, odims, dl, in_x, dx);
@@ -364,15 +358,20 @@ avgpool_backprop_c(const pool_layer_t *layer, const tensor_dims_t *in,
 }
 
 static int
-avgpool_backprop(void *ctx, const layer_iter_t *, tensor_t *upstream_grad,
+avgpool_backprop(void *ctx, const layer_iter_t *iter, tensor_t *upstream_grad,
     tensor_t *downstream_grad, weights_t *)
 {
 	pool_layer_t *layer = ctx;
-	const tensor_t *in = layer->backprop.in;
-	const tensor_dims_t *idims = &in->dims;
 	const tensor_dims_t *odims = &upstream_grad->dims;
+	const tensor_dims_t *idims;
+	tensor_t *x;
 
-	for (unsigned item = 0; item < in->batch_size; item++) {
+	if ((x = layer_get_x(layer_iter_getlayer(iter))) == NULL) {
+		return -1;
+	}
+	idims = tensor_dims(x);
+
+	for (unsigned item = 0; item < x->batch_size; item++) {
 		for (unsigned c = 0; c < idims->nchan; c++) {
 			fpnum_t *dl = tensor_map_chan(upstream_grad, item, c);
 			fpnum_t *dx = tensor_map_chan(downstream_grad, item, c);
@@ -401,6 +400,7 @@ maxpool_layer_register(void)
 {
 	static const layer_ops_t ops = {
 		.type = "max-pool",
+		.flags = LI_SAVE_X_REF,
 		.create = pool_create,
 		.init = pool_init,
 		.calc_params = NULL,  // no learnable parameters
@@ -416,6 +416,7 @@ avgpool_layer_register(void)
 {
 	static const layer_ops_t ops = {
 		.type = "avg-pool",
+		.flags = LI_SAVE_X_REF,
 		.create = pool_create,
 		.init = pool_init,
 		.calc_params = NULL,  // no learnable parameters

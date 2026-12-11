@@ -47,8 +47,8 @@
 #include "nn_impl.h"
 #include "tensor.h"
 #include "layer.h"
-#include "mathsubr.h"
 #include "layerops.h"
+#include "mathsubr.h"
 #include "utils.h"
 
 typedef fpnum_t (*loss_func_t)(const fpnum_t * restrict,
@@ -113,7 +113,7 @@ loss_backprop(void *, const layer_iter_t *,
 }
 
 static fpnum_t
-loss_compute(void *ctx, tensor_t *scores, const fpnum_t *targets,
+loss_compute(void *ctx, layer_t *, tensor_t *scores, const fpnum_t *targets,
     tensor_t *grad)
 {
 	const loss_layer_t *layer = ctx;

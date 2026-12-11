@@ -22,14 +22,12 @@
 #include "nn_impl.h"
 #include "tensor.h"
 #include "layer.h"
+#include "layerops.h"
 #include "activation.h"
 #include "utils.h"
 
 typedef struct {
 	activation_func_t	sigmoid_func;
-
-	/* Variables for loss computation and backpropagation. */
-	tensor_t *		in;
 	bool			combined_loss;
 } sigmoid_bce_layer_t;
 
@@ -57,13 +55,6 @@ sigmoid_bce_init(void *, unsigned, const tensor_dims_t *in, tensor_dims_t *out)
 	return 0;
 }
 
-static void
-sigmoid_bce_destroy(void *ctx)
-{
-	sigmoid_bce_layer_t *layer = ctx;
-	free(layer);
-}
-
 __hot_func static int
 sigmoid_bce_forward(void *ctx, const layer_iter_t *,
     tensor_t *in, tensor_t *out, weights_t *)
@@ -82,26 +73,30 @@ sigmoid_bce_forward(void *ctx, const layer_iter_t *,
 	 *	σ(x) = 1 / (1 + e^(-x))
 	 */
 	layer->sigmoid_func(&v_in, &v_out, len);
-
-	// Save the input.
-	layer->in = in;
 	return 0;
 }
 
 static fpnum_t
-sigmoid_bce_compute_loss(void *ctx, tensor_t *scores,
+sigmoid_bce_compute_loss(void *ctx, layer_t *l, tensor_t *scores,
     const fpnum_t *targets, tensor_t *grad)
 {
 	sigmoid_bce_layer_t *layer = ctx;
-	tensor_t *in = layer->in;  // X ("logits")
-	const fpnum_t * restrict x = tensor_map_vals(in);
-	const size_t len = tensor_get_size(in);
-	const size_t reduce = len;
 	const fpnum_t * restrict p = tensor_map_vals(scores);
 	fpnum_t * restrict grad_v = tensor_map_vals(grad);
+	const fpnum_t * restrict x_v;
+	size_t len, reduce;
 	fpnum_t loss = 0;
+	tensor_t *x;
 
+	/*
+	 * X ("logits")
+	 */
+	if ((x = layer_get_x(l)) == NULL) {
+		return -1;
+	}
+	len = tensor_get_size(x);
 	ASSERT(len == tensor_get_size(scores));
+	x_v = tensor_map_vals(x);
 
 	/*
 	 * Combined sigmoid and binary cross-entropy loss formula:
@@ -112,8 +107,9 @@ sigmoid_bce_compute_loss(void *ctx, tensor_t *scores,
 	 * is substituted with σ(x) i.e. the sigmoid formula and then
 	 * whole expression is simplified.
 	 */
+	reduce = len;
 	for (unsigned i = 0; i < len; i++) {
-		const fpnum_t x_i = x[i];
+		const fpnum_t x_i = x_v[i];
 		const fpnum_t t_i = targets[i];
 
 		loss += MAX(x_i, 0) - x_i * t_i + logf(1.0 + expf(-fabsf(x_i)));
@@ -137,7 +133,6 @@ sigmoid_bce_backprop(void *ctx, const layer_iter_t *,
     tensor_t *upstream_grad, tensor_t *downstream_grad, weights_t *)
 {
 	sigmoid_bce_layer_t *layer = ctx;
-	const size_t len __unused = tensor_get_size(upstream_grad);
 
 	/*
 	 * Must be used only in combined form.
@@ -149,8 +144,9 @@ sigmoid_bce_backprop(void *ctx, const layer_iter_t *,
 	if (!downstream_grad) {
 		return 0;
 	}
-	ASSERT(tensor_get_size(upstream_grad) == len);
-	tensor_copy_from(downstream_grad, upstream_grad); // XXX: optimize
+	ASSERT(tensor_get_size(upstream_grad) ==
+	    tensor_get_size(downstream_grad));
+	tensor_copy_from(downstream_grad, upstream_grad);  // XXX: optimize
 	return 0;
 }
 
@@ -159,8 +155,8 @@ sigmoid_bce_layer_register(void)
 {
 	static const layer_ops_t ops = {
 		.type = "sigmoid-bce-loss",
+		.flags = LI_SAVE_X_REF,
 		.create = sigmoid_bce_create,
-		.destroy = sigmoid_bce_destroy,
 		.init = sigmoid_bce_init,
 		.forw_prop = sigmoid_bce_forward,
 		.back_prop = sigmoid_bce_backprop,

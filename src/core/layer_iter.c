@@ -155,3 +155,15 @@ layer_iter_destroy(layer_iter_t *iter)
 {
 	free(iter);
 }
+
+layer_iter_t *
+layer_iter_mock(layer_t *l)
+{
+	layer_iter_t *iter;
+
+	if ((iter = calloc(1, sizeof(layer_iter_t))) == NULL) {
+		return NULL;
+	}
+	iter->current_layer = l;
+	return iter;
+}

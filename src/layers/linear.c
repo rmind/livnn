@@ -32,14 +32,7 @@
 #include "utils.h"
 
 typedef struct {
-	nn_t *		nn;
 	unsigned	outputs;
-
-	struct {
-		/* Variables saved for backpropagation. */
-		tensor_t *	in;
-		weights_t *	w;
-	} backprop;
 } linear_layer_t;
 
 static void *
@@ -56,7 +49,6 @@ linear_create(nn_t *nn, const layer_spec_t *spec)
 	if ((layer = calloc(1, sizeof(linear_layer_t))) == NULL) {
 		return NULL;
 	}
-	layer->nn = nn;
 	layer->outputs = spec->outputs;
 	return layer;
 }
@@ -117,12 +109,7 @@ linear_forward(void *ctx, const layer_iter_t *,
 		.values = w.values,
 	};
 
-	if (matrix_size(&w_m) != w.size) {
-		nn_decl_errx(layer->nn, NN_ERR_INVALID,
-		    "mismatching sizes of the input tensor (%zu) and "
-		    "weights (%zu)", matrix_size(&w_m), w.size);
-		return -1;
-	}
+	ASSERT(matrix_size(&w_m) == w.size);
 	ASSERT(tensor_get_ivolume(out) == layer->outputs);
 	ASSERT(b.size == 0 || b.size == layer->outputs);
 
@@ -153,12 +140,6 @@ linear_forward(void *ctx, const layer_iter_t *,
 		 */
 		vec_xadd(&v_out, &b.values, b.size);
 	}
-
-	if (nn_backprop_enabled(layer->nn)) {
-		/* Save the inputs for backpropagation. */
-		layer->backprop.in = in;
-		layer->backprop.w = wp;
-	}
 	return 0;
 }
 
@@ -178,16 +159,21 @@ linear_forward(void *ctx, const layer_iter_t *,
  *	https://cs231n.stanford.edu/handouts/linear-backprop.pdf
  */
 static int
-linear_backprop(void *ctx, const layer_iter_t *,
+linear_backprop(void *ctx, const layer_iter_t *iter,
     tensor_t *upstream_grad, tensor_t *downstream_grad, weights_t *grads)
 {
 	linear_layer_t *layer = ctx;
-	tensor_t *x = layer->backprop.in;  // X (original input)
-	weights_param_t w = weights_get(layer->backprop.w, W_PARAM_WEIGHTS);
+	layer_t *l = layer_iter_getlayer(iter);
+	const weights_t *wp = layer_get_w(l);
+	weights_param_t w = weights_get(wp, W_PARAM_WEIGHTS);
 	weights_param_t w_grad = weights_get(grads, W_PARAM_WEIGHTS);
 	weights_param_t b_grad = weights_get(grads, W_PARAM_BIAS);
 	const size_t dl_vol = tensor_get_ivolume(upstream_grad);
+	tensor_t *x;
 
+	if ((x = layer_get_x(l)) == NULL) {
+		return -1;
+	}
 	ASSERT(dl_vol == layer->outputs);
 	ASSERT(tensor_get_ivolume(downstream_grad) == tensor_get_ivolume(x));
 
@@ -263,7 +249,7 @@ linear_layer_register(void)
 {
 	static const layer_ops_t ops = {
 		.type = "linear",
-		.flags = LI_GRADS_ACCBUF,
+		.flags = LI_SAVE_X_REF | LI_GRADS_ACCBUF,
 		.create = linear_create,
 		.destroy = NULL,  // free()
 		.init = linear_init,

@@ -46,60 +46,60 @@ layer_create(nn_t *nn, const layer_spec_t *spec, unsigned flags,
     unsigned index, unsigned nlinks, unsigned nparents)
 {
 	const unsigned n = nlinks + nparents;
-	layer_t *layer;
+	layer_t *l;
 
-	layer = calloc(1, offsetof(layer_t, links[n]));
-	if (!layer) {
+	l = calloc(1, offsetof(layer_t, links[n]));
+	if (!l) {
 		return NULL;
 	}
-	layer->spec = spec;
-	layer->flags = flags;
-	layer->index = index;
-	layer->nlinks = nlinks;
-	layer->nparents = nparents;
-	layer->parents = layer->links + nlinks;
+	l->spec = spec;
+	l->flags = flags;
+	l->index = index;
+	l->nlinks = nlinks;
+	l->nparents = nparents;
+	l->parents = l->links + nlinks;
 
-	if ((layer->ops = layer_ops_lookup(spec->type)) == NULL) {
+	if ((l->ops = layer_ops_lookup(spec->type)) == NULL) {
 		nn_decl_errx(nn, NN_ERR_INVALID, "invalid layer "
 		    "type `%s' (not found)", spec->type);
 		goto err;
 	}
-	if ((layer->ctx = layer->ops->create(nn, layer->spec)) == NULL) {
+	if ((l->ctx = l->ops->create(nn, l->spec)) == NULL) {
 		goto err;
 	}
-	if ((layer->label = layer_make_label(layer)) == NULL) {
+	if ((l->label = layer_make_label(l)) == NULL) {
 		goto err;
 	}
 	if (spec->input) {
-		if ((layer->flags & L_NN_IN) == 0) {
+		if ((l->flags & L_NN_IN) == 0) {
 			nn_decl_errx(nn, NN_ERR_INVALID,
 			    "input dimensions specified for non-input layer %s",
-			    layer->label);
+			    l->label);
 			goto err;
 		}
 		// Set the input tensor dimensions for an input layer.
-		memcpy(&layer->input, spec->input, sizeof(tensor_dims_t));
+		memcpy(&l->input, spec->input, sizeof(tensor_dims_t));
 	}
-	return layer;
+	return l;
 err:
-	layer_destroy(layer);
+	layer_destroy(l);
 	return NULL;
 }
 
 void
-layer_destroy(layer_t *layer)
+layer_destroy(layer_t *l)
 {
-	if (layer->ops) {
-		if (layer->ops->destroy) {
+	if (l->ops) {
+		if (l->ops->destroy) {
 			// Call the destructor with the context.
-			layer->ops->destroy(layer->ctx);
+			l->ops->destroy(l->ctx);
 		} else {
 			// Otherwise, free the context (if any).
-			free(layer->ctx);
+			free(l->ctx);
 		}
 	}
-	free(layer->label);
-	free(layer);
+	free(l->label);
+	free(l);
 }
 
 static char *
@@ -130,6 +130,20 @@ layer_make_label(layer_t *l)
 	}
 	fclose(fp);
 	return label;
+}
+
+tensor_t *
+layer_get_x(layer_t *l)
+{
+	ASSERT((l->ops->flags & LI_SAVE_X_REF) != 0);
+	ASSERT((l->ops->flags & LI_MULTI_INPUT) == 0);
+	return l->input_x_ref;
+}
+
+weights_t *
+layer_get_w(layer_t *l)
+{
+	return l->weights;
 }
 
 /*
@@ -227,6 +241,11 @@ layer_ops_register(const layer_ops_t *ops)
 	}
 	if (!ops->type || layer_ops_lookup(ops->type)) {
 		// Duplicate.
+		return -1;
+	}
+	if ((ops->flags & LI_SAVE_X_REF) != 0 &&
+	    (ops->flags & LI_MULTI_INPUT) != 0) {
+		// Mutually exclusive flags.
 		return -1;
 	}
 	layer_ops[layer_ops_count++] = ops;

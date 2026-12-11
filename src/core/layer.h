@@ -20,8 +20,9 @@ struct layer_iter;
  * Layer interface flags (layer_ops_t::flags).
  */
 
-#define	LI_MULTI_INPUT		(1U << 0)	// accepts multi-inputs
-#define	LI_GRADS_ACCBUF		(1U << 1)	// use W_ACCUM_BUF for grads
+#define	LI_MULTI_INPUT	(1U << 0)  // accepts multi-inputs
+#define	LI_GRADS_ACCBUF	(1U << 1)  // use W_ACCUM_BUF for grads
+#define	LI_SAVE_X_REF	(1U << 2)  // save ref to X for backprop
 
 /*
  * Layer operations.  Provided and registered by each available layer.
@@ -72,7 +73,7 @@ typedef struct {
 	/*
 	 * Operation to compute the loss.  Optional: only for loss layers.
 	 */
-	fpnum_t	(*compute_loss)(void *, tensor_t *,
+	fpnum_t	(*compute_loss)(void *, struct layer *, tensor_t *,
 	    const fpnum_t *, tensor_t *);
 
 	/*
@@ -158,6 +159,11 @@ struct layer {
 	weights_t *	local_grads;
 
 	/*
+	 * Saved reference to the original input (if LI_SAVE_X_REF flag set).
+	 */
+	tensor_t *	input_x_ref;
+
+	/*
 	 * Upstream gradient buffer.  For backpropagation of multi-output
 	 * layers (L_MULTI_OUT), which are copy gates, a separate buffer is
 	 * necessary to add the gradients from each edge/origin.
@@ -197,6 +203,9 @@ struct layer {
 };
 
 #endif
+
+tensor_t *	layer_get_x(layer_t *);
+weights_t *	layer_get_w(layer_t *);
 
 /*
  * Layer graph loading.
@@ -242,6 +251,8 @@ layer_t **	layer_iter_getedges(const layer_iter_t *, size_t *);
 
 bool		layer_iter_fanout_begin(const layer_iter_t *);
 bool		layer_iter_fanout_end(const layer_iter_t *);
+
+layer_iter_t *	layer_iter_mock(layer_t *);
 
 /*
  * Layer API.

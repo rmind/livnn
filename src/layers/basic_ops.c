@@ -45,14 +45,7 @@ static const char *operations[] = {
 typedef struct {
 	operation_id_t	op;
 	float		c;
-
 	bool		is_aggr;
-	nn_t *		nn;
-
-	struct {
-		/* Variables saved for backpropagation. */
-		tensor_t *	in;
-	} backprop;
 } basic_ops_layer_t;
 
 static inline bool
@@ -99,8 +92,6 @@ basic_ops_create(nn_t *nn, const layer_spec_t *spec)
 	}
 	layer->op = op;
 	layer->c = spec->c;
-
-	layer->nn = nn;
 	layer->is_aggr = is_aggr;
 
 	return layer;
@@ -155,10 +146,6 @@ aggregation_forward(void *ctx, const layer_iter_t *iter,
 		abort();
 	}
 
-	if (nn_backprop_enabled(layer->nn)) {
-		/* Save the inputs for backpropagation. */
-		layer->backprop.in = in;
-	}
 	return 0;
 }
 
@@ -262,24 +249,24 @@ scalar_forward(void *ctx, const layer_iter_t *,
 	default:
 		abort();
 	}
-
-	if (nn_backprop_enabled(layer->nn)) {
-		/* Save the inputs for backpropagation. */
-		layer->backprop.in = in;
-	}
 	return 0;
 }
 
 static int
-scalar_backprop(void *ctx, const layer_iter_t *,
+scalar_backprop(void *ctx, const layer_iter_t *iter,
     tensor_t *upstream_grad, tensor_t *downstream_grad, weights_t *)
 {
-	const basic_ops_layer_t *layer = ctx;
+	basic_ops_layer_t *layer = ctx;
 	const size_t len = tensor_get_size(upstream_grad);
 	const vpu_addr_t v_in = tensor_get_vals(upstream_grad);
 	vpu_addr_t v_out = tensor_get_vals(downstream_grad);
 	const float c = layer->c;
 	vpu_addr_t vx;
+	tensor_t *x;
+
+	if ((x = layer_get_x(layer_iter_getlayer(iter))) == NULL) {
+		return -1;
+	}
 
 	ASSERT(len == tensor_get_size(downstream_grad));
 	vec_copy(&v_in, &v_out, len);
@@ -298,7 +285,7 @@ scalar_backprop(void *ctx, const layer_iter_t *,
 		 *
 		 *	∂L/∂X = ∂L/∂O · c · X^(c−1)
 		 */
-		vx = tensor_get_vals(layer->backprop.in);
+		vx = tensor_get_vals(x);
 		vec_copy(&vx, &v_out, len);
 		vec_xpow(&v_out, len, c - 1);  // = X^(c−1)
 		vec_xmult(&v_out, &v_in, len);  // *= ∂L/∂O
@@ -315,6 +302,7 @@ scalar_layer_register(void)
 {
 	static const layer_ops_t ops = {
 		.type = "scalar",
+		.flags = LI_SAVE_X_REF,
 		.create = basic_ops_create,
 		.init = basic_ops_init,
 		.forw_prop = scalar_forward,

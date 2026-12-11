@@ -658,6 +658,7 @@ nn_feed_forward(nn_t *nn, layer_t *input_layer, tensor_t *in)
 
 			layer_iter_setedge(iter, origin, i);
 			in = origin ? origin->output : in;
+			l->input_x_ref = in;
 
 			if (l->ops->forw_prop(l->ctx, iter, in,
 			    l->output, l->weights)) {

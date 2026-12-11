@@ -50,7 +50,6 @@ typedef struct {
 	/* Variables for loss computation and backpropagation. */
 	fpnum_t *	log_sum_exp;
 	bool		combined_loss;
-	tensor_t *	in;
 } softmax_layer_t;
 
 static void *
@@ -149,9 +148,6 @@ softmax_forward(void *ctx, const layer_iter_t *,
 		// Save the log-sum-exp for loss computation.
 		layer->log_sum_exp[item] = softmax(in_v, len, out_v);
 	}
-
-	// Save the input.
-	layer->in = in;
 	return 0;
 }
 
@@ -169,27 +165,36 @@ softmax_forward(void *ctx, const layer_iter_t *,
  *	∂L/∂p = pᵢ - tᵢ
  */
 static fpnum_t
-softmax_compute_loss(void *ctx, tensor_t *scores, const fpnum_t *targets,
-    tensor_t *grad)
+softmax_compute_loss(void *ctx, layer_t *l, tensor_t *scores,
+    const fpnum_t *targets, tensor_t *grad)
 {
 	softmax_layer_t *layer = ctx;
-	tensor_t *in = layer->in;  // X ("logits")
-	const fpnum_t reduce = in->batch_size;  // mean rather than a sum
-	const size_t blen = tensor_get_ivolume(in);
-	const size_t len = tensor_get_size(in);
 	const fpnum_t * restrict predictions = tensor_map_vals(scores);
 	fpnum_t * restrict grad_v = tensor_map_vals(grad);
-	fpnum_t loss = 0;
+	fpnum_t reduce, loss;
+	size_t blen, len;
+	tensor_t *x;
 
+	/*
+	 * X ("logits").
+	 */
+	if ((x = layer_get_x(l)) == NULL) {
+		return -1;
+	}
+	len = tensor_get_size(x);
 	ASSERT(len == tensor_get_size(scores));
 	ASSERT(len == tensor_get_size(grad));
+	blen = tensor_get_ivolume(x);
+
+	reduce = x->batch_size;  // mean rather than a sum
+	loss = 0;
 
 	/*
 	 * Compute the cross-entropy loss.  It is negative log-likelihood
 	 * of the true class.  Loss is calculated over the entire mini-batch.
 	 */
-	for (unsigned item = 0; item < in->batch_size; item++) {
-		const fpnum_t *x = tensor_map_item(in, item);
+	for (unsigned item = 0; item < x->batch_size; item++) {
+		const fpnum_t *xv = tensor_map_item(x, item);
 		unsigned target_idx = UINT_MAX;
 
 		// Get the target index (basically, argmax).
@@ -206,7 +211,7 @@ softmax_compute_loss(void *ctx, tensor_t *scores, const fpnum_t *targets,
 			loss = NAN;
 			break;
 		}
-		loss += -x[target_idx] + layer->log_sum_exp[item];
+		loss += -xv[target_idx] + layer->log_sum_exp[item];
 	}
 	loss /= reduce;
 
@@ -253,6 +258,7 @@ softmax_layer_register(void)
 {
 	static const layer_ops_t ops = {
 		.type = "softmax-loss",
+		.flags = LI_SAVE_X_REF,
 		.create = softmax_create,
 		.destroy = softmax_destroy,
 		.init = softmax_init,
