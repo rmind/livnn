@@ -132,6 +132,12 @@ nn_backprop(nn_t *nn, layer_t *initial_layer, tensor_t *initial_upstream_grad)
 		    "NN is not initialized for backpropagation", NULL);
 		return -1;
 	}
+	if (initial_upstream_grad->batch_size != nn->batch_size) {
+		nn_decl_errx(nn, NN_ERR_INVALID,
+		    "upstream gradient batch size and NN batch size mismatch",
+		    NULL);
+		return -1;
+	}
 
 	/*
 	 * Notes on multi-edge nodes in the computational graph during
@@ -229,15 +235,15 @@ backprop_minibatch(nn_t *nn, dataset_batch_t *batch, layer_t *l)
 {
 	training_ctx_t *ctx = &nn->training_ctx;
 	tensor_t *grad = nn->loss_grad, *scores = l->output;
-	const unsigned nitems __unused = tensor_get_size(scores);
 	const fpnum_t *tvec = dataset_batch_targets(batch);
 
 	/* The last layer must be a "loss" layer, in our design. */
 	ASSERT(l->flags & L_NN_OUT);
 	ASSERT(l->ops->compute_loss);
-	ASSERT(nitems == tensor_get_size(grad));
-	ASSERT(nitems == dataset_batch_target_count(nn->training_ctx.ds));
-	ASSERT(nn_backprop_enabled(nn));  // var caching depends on this
+	ASSERT(tensor_get_size(scores) == tensor_get_size(grad));
+	ASSERT(tensor_get_ivolume(scores) ==
+	    dataset_target_count(nn->training_ctx.ds));
+	ASSERT(nn_backprop_enabled(nn));  // X reference depends on this
 
 	/*
 	 * Calculate the loss.  Normally, it will take the mean of the
@@ -266,8 +272,14 @@ train_minibatch(nn_t *nn, dataset_batch_t *batch)
 	tensor_t *in = dataset_batch_tensor(batch);
 
 	/*
-	 * Feed-forward.
+	 * Feed-forward.  Restore the batch size, because:
+	 *
+	 * - It might have changed if nn_run() was invoked.
+	 * - The last item in the dataset might have a lower batch size.
 	 */
+	if (nn_adj_batchsize(nn, in) != 0) {
+		return -1;
+	}
 	if (nn_feed_forward(nn, nn->graph.input, in) != 0) {
 		return -1;
 	}

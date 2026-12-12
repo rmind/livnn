@@ -43,6 +43,10 @@ typedef struct {
 	/*
 	 * Initialize the layer and provide the output dimensions,
 	 * given the input dimensions (called once they are known).
+	 *
+	 * Note: the batch size passed to init() and init_back_prop() is
+	 * the maximum (allocation capacity); the actual batch size may be
+	 * smaller and the layers must use the batch_size of the tensors.
 	 */
 	int	(*init)(void *, unsigned,
 	    const tensor_dims_t *, tensor_dims_t *);

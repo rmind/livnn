@@ -29,7 +29,6 @@ void		dataset_destroy(dataset_t *);
 
 const tensor_dims_t *dataset_get_dims(const dataset_t *);
 unsigned	dataset_batch_size(const dataset_t *);
-unsigned	dataset_batch_target_count(const dataset_t *);
 unsigned	dataset_target_count(const dataset_t *);
 
 /*

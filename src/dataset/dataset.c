@@ -110,12 +110,6 @@ dataset_target_count(const dataset_t *ds)
 	return ds->target_count;
 }
 
-unsigned
-dataset_batch_target_count(const dataset_t *ds)
-{
-	return ds->batch_size * ds->target_count;
-}
-
 /*
  * dataset_iter_reset: set the iterator to the start.
  */

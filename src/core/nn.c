@@ -30,6 +30,7 @@
 #include "utils.h"
 
 static void	nn_fini_volumes(nn_t *);
+static void	set_batchsize(nn_t *, unsigned);
 
 __dso_public nn_t *
 nn_create(const nn_spec_t *spec)
@@ -40,8 +41,8 @@ nn_create(const nn_spec_t *spec)
 		return NULL;
 	}
 	nn->spec = spec;
-	nn->batch_size = MAX(spec->batch_size, 1);
-	nn->in_batch_size = nn->batch_size;
+	nn->max_batch_size = MAX(spec->batch_size, 1);
+	nn->batch_size = nn->max_batch_size;
 
 	/*
 	 * Create the computational graph with all the layers setup.
@@ -146,10 +147,10 @@ nn_init_volumes(nn_t *nn)
 		ASSERT(l->output == NULL);  // guard
 
 		/* Calculate the tensor dimensions. */
-		if (ops->init(l->ctx, nn->batch_size, in, &out) == -1) {
+		if (ops->init(l->ctx, nn->max_batch_size, in, &out) == -1) {
 			goto err;
 		}
-		l->output = tensor_create(nn->batch_size, &out);
+		l->output = tensor_create(nn->max_batch_size, &out);
 		if (l->output == NULL) {
 			goto err;
 		}
@@ -168,6 +169,8 @@ nn_init_volumes(nn_t *nn)
 	nn->nclasses = tensor_get_ivolume(last_layer->output);
 	ASSERT(nn->nclasses > 0);
 
+	// All tensors were just created at full capacity.
+	nn->batch_size = nn->max_batch_size;
 	nn->volumes_init = true;
 	return 0;
 err:
@@ -244,7 +247,7 @@ static int
 nn_init_backprop(nn_t *nn)
 {
 	const nn_spec_t *spec = nn->spec;
-	const unsigned batch_size = nn->batch_size;
+	const unsigned batch_size = nn->max_batch_size;
 	layer_iter_t *iter;
 	layer_t *l;
 
@@ -347,6 +350,13 @@ nn_init_backprop(nn_t *nn)
 		nn->loss_grad = tensor_create(batch_size, &l->output->dims);
 		break;  // XXX
 	}
+
+	/*
+	 * The gradient tensors were created at full capacity, but the
+	 * current batch size may have been reduced before backprop got
+	 * initialized.  Ensure they match.
+	 */
+	set_batchsize(nn, nn->batch_size);
 
 	nn->backprop_init = true;
 	return 0;
@@ -535,34 +545,49 @@ nn_fini_volumes(nn_t *nn)
  *	1) partial batches, where size may change temporarily;
  *	2) evaluations during verification where single items may be used.
  */
+static void
+set_batchsize(nn_t *nn, unsigned batch_size)
+{
+	ASSERT(batch_size > 0 && batch_size <= nn->max_batch_size);
+
+	for (unsigned i = 0; i < nn->nlayers; i++) {
+		layer_t *l = deque_get(nn->graph.index_layers, i);
+
+		if (l->output) {
+			tensor_set_batchsize(l->output, batch_size);
+		}
+		if (l->upstream_buf) {
+			tensor_set_batchsize(l->upstream_buf, batch_size);
+		}
+		if (l->downstream_grads) {
+			const unsigned ngrads = deque_count(l->downstream_grads);
+
+			for (unsigned m = 0; m < ngrads; m++) {
+				tensor_t *grad = deque_get(l->downstream_grads, m);
+				tensor_set_batchsize(grad, batch_size);
+			}
+		}
+	}
+	if (nn->loss_grad) {
+		tensor_set_batchsize(nn->loss_grad, batch_size);
+	}
+	nn->batch_size = batch_size;
+}
+
 int
 nn_adj_batchsize(nn_t *nn, const tensor_t *in)
 {
 	const unsigned batch_size = in->batch_size;
 
-	if (nn->in_batch_size == batch_size) {
+	if (nn->batch_size == batch_size) {
 		return 0;  // nothing to do
 	}
-	for (unsigned i = 0; i < nn->nlayers; i++) {
-		layer_t *l = deque_get(nn->graph.index_layers, i);
-		unsigned ngrads;
-
-		if (tensor_set_batchsize(l->output, batch_size) == -1) {
-			nn_decl_errx(nn, NN_ERR_INVALID, "invalid batch size "
-			    "(mismatching NN configuration)", NULL);
-			return -1;
-		}
-		if (!l->downstream_grads) {
-			continue;
-		}
-		ngrads = deque_count(l->downstream_grads);
-		for (unsigned m = 0; m < ngrads; m++) {
-			tensor_t *grad = deque_get(l->downstream_grads, m);
-			tensor_set_batchsize(grad, batch_size);
-		}
+	if (batch_size == 0 || batch_size > nn->max_batch_size) {
+		nn_decl_errx(nn, NN_ERR_INVALID, "invalid batch size "
+		    "(exceeds the NN configuration)", NULL);
+		return -1;
 	}
-	tensor_set_batchsize(nn->loss_grad, batch_size);
-	nn->in_batch_size = batch_size;
+	set_batchsize(nn, batch_size);
 	return 0;
 }
 

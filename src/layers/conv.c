@@ -262,6 +262,11 @@ conv_forward(void *ctx, const layer_iter_t *,
 	const weights_param_t w = weights_get(wp, W_PARAM_WEIGHTS);
 	weights_param_t b = weights_get(wp, W_PARAM_BIAS);
 	tensor_t *cols = layer->cols;
+	int ret __unused;
+
+	// The input may be a partial batch.
+	ret = tensor_set_batchsize(cols, in->batch_size);
+	ASSERT(ret == 0);
 
 	/*
 	 * im2col: rearrange the spatial blocks into the columns of a matrix.
@@ -288,7 +293,6 @@ conv_forward(void *ctx, const layer_iter_t *,
 			.columns = col_m.columns,
 			.values = tensor_get_item(out, item),
 		};
-		int ret;
 
 		ASSERT(matrix_size(&out_m) == tensor_get_ivolume(out));
 
@@ -326,7 +330,7 @@ conv_forward(void *ctx, const layer_iter_t *,
 		 * i.e. they are just added as new rows.
 		 */
 		ret = vec_matmul(&kernel_m, &col_m, &out_m, MATRIX_DEF);
-		ASSERT(ret == 0); (void)ret;
+		ASSERT(ret == 0);
 
 		/*
 		 * 2. Add bias.

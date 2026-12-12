@@ -43,8 +43,8 @@ struct nn {
 	unsigned		backprop_init : 1;
 	unsigned		weights_init : 1;
 
-	unsigned		batch_size;
-	unsigned		in_batch_size;
+	unsigned		max_batch_size;  // allocation capacity
+	unsigned		batch_size;  // effective batch size
 	unsigned		nclasses;
 
 	unsigned		nlayers;
