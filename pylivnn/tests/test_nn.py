@@ -28,8 +28,6 @@ def test_nn_basic():
     )
     nn = NN(
         batch_size=1,
-        # training
-        training=True,
         optimizer=SGD(learning_rate=0.1),
         graph=Graph(l),
     )
@@ -148,8 +146,6 @@ def test_nn_comp_graph():
 
     nn = NN(
         graph=Graph(A),
-        # training:
-        training=True,
         batch_size=1,
         optimizer=SGD(learning_rate=0.1),
     )
@@ -187,7 +183,7 @@ def test_nn_no_optimizer():
 
     B = Mul(c=2, input=(1, 1, 1))
     with pytest.raises(LivnnInvalidValueError):
-        NN(batch_size=1, graph=Graph(B), training=True)
+        NN(batch_size=1, graph=Graph(B), epochs=1)
 
 
 def test_nn_xor():
@@ -219,8 +215,6 @@ def test_nn_xor():
 
     nn = NN(
         graph=Graph(in_l),
-        # training:
-        training=True,
         batch_size=1,
         epochs=10000,
         optimizer=SGD(learning_rate=0.1),

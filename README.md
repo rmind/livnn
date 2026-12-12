@@ -70,8 +70,6 @@ loss_l = BCELoss()
 )
 nn = NN(
     graph=Graph(in_l),
-    # training:
-    training=True,
     batch_size=1,
     epochs=10000,
     optimizer=SGD(learning_rate=0.1),

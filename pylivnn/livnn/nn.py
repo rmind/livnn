@@ -21,7 +21,6 @@ class NN:
     nn: C_NN
     spec: NNSpec
     graph: Graph
-    training: bool
 
     def __init__(
         self,
@@ -30,7 +29,6 @@ class NN:
         graph: Graph,
         epochs: int = 0,
         optimizer: Optional[Optim] = None,
-        training: bool = False,
     ):
         if not isinstance(graph, Graph):
             raise TypeError(
@@ -84,8 +82,10 @@ class NN:
         # Initialize: verifies the computational network, computes and
         # allocates the volumes, initializes the weights, etc.
         #
+        # Training mode is implied by the epochs or the optimizer.
+        #
+        training = epochs > 0 or optimizer is not None
         self.nn.init(training=training)
-        self.training = training
 
     def _path_to_cstr(self, path, check_exists: bool = False):
         path = Path(path)

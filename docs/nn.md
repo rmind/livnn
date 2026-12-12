@@ -96,9 +96,11 @@ graph = Graph(A)
 The `NN` class ties together the computational graph and,
 optionally, the optimizer into a single object.  It can be used for inference
 or training.  Creating an instance builds the underlying native network: it
-computes and allocates the tensor volumes for every layer and, if
-`training=True`, also allocates the backpropagation buffers and initializes
-the weights.
+computes and allocates the tensor volumes for every layer and, in training
+mode, also allocates the backpropagation buffers and initializes the weights.
+Training mode is enabled if `epochs` is greater than zero or an `optimizer`
+is specified; otherwise, the network can only be used for inference
+(feed-forward).
 
 ```python
 NN(
@@ -107,7 +109,6 @@ NN(
     graph: Graph,
     epochs: int = 0,
     optimizer: Optional[Optim] = None,
-    training: bool = False,
 )
 ```
 - `batch_size` – the mini-batch size used for a single feed-forward /
@@ -115,13 +116,11 @@ NN(
 - `graph` – a `Graph` wrapping the computational graph (see above),
   constructed from the input layer: `Graph(input_layer)`.
 - `epochs` – the number of passes over the whole dataset that
-  [`train`](#training-backpropagation) will perform; used only for
-  training.
+  [`train`](#training-backpropagation) will perform; a non-zero value
+  enables training mode (which then also requires an optimizer).
 - `optimizer` – an `Optim` instance (e.g. `SGD` or `AdamW`); see the page
-  on [optimizers](optim.md).  Optional for inference.
-- `training` – if `True`, allocate the backpropagation buffers and
-  initialize the weights, so that the network can be trained; if `False`,
-  the network can only be used for inference (feed-forward).
+  on [optimizers](optim.md).  Required for training (specifying it enables
+  training mode); omit it for inference.
 
 ### Inference (feed-forward)
 
@@ -242,7 +241,6 @@ nn = NN(
     epochs=10000,
     optimizer=SGD(learning_rate=0.1),
     graph=Graph(in_l),
-    training=True,
 )
 
 ds = Dataset((1, 1, 1, 2), 1)

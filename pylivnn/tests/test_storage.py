@@ -19,7 +19,6 @@ def get_basic_nn():
     )
     nn = NN(
         batch_size=1,
-        training=True,
         optimizer=SGD(learning_rate=0.1),
         graph=Graph(l),
     )
