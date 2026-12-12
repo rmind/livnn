@@ -507,6 +507,7 @@ nn_fini_volumes(nn_t *nn)
 			tensor_destroy(l->upstream_buf);
 			l->upstream_buf = NULL;
 		}
+		layer_release_x(l);
 
 		/*
 		 * Note: we are not destroying the layer itself yet.
@@ -598,6 +599,36 @@ nn_save(nn_t *nn, const char *path)
 }
 
 /*
+ * maintain_x_ref: acquire a reference on the input tensor, but release
+ * the previous reference, if there was one; the reference is normally
+ * released on backpropagation or layer destruction.
+ *
+ * Problem: nn_feed_forward() can take an arbitrary input tensor (X)
+ * and some layers may need to access it during the backpropagation.
+ * However, it is a user-controlled tensor and it may get destroyed
+ * before backpropagation is invoked.
+ */
+static void
+maintain_x_ref(nn_t *nn, layer_t *l, tensor_t *x)
+{
+	tensor_t *oldx;
+
+	/*
+	 * First, acquire the reference, then drop the reference to the
+	 * previous tensor.  Keep in mind that it may be the same tensor.
+	 */
+	if (nn_backprop_enabled(nn) && (l->ops->flags & LI_SAVE_X_REF) != 0) {
+		tensor_incref(x);
+	} else {
+		x = NULL;
+	}
+	if ((oldx = l->input_x_ref) != NULL) {
+		tensor_decref(oldx);
+	}
+	l->input_x_ref = x;
+}
+
+/*
  * nn_feed_forward: pass the given input tensor through the network.
  */
 __dso_public int
@@ -623,6 +654,14 @@ nn_feed_forward(nn_t *nn, layer_t *input_layer, tensor_t *in)
 		    "mismatch", NULL);
 		return -1;
 	}
+	if ((input_layer->flags & L_NN_IN) == 0) {
+		nn_decl_errx(nn, NN_ERR_INVALID,
+		    "forward-feed may start only from an input layer",
+		    NULL);
+		return -1;
+	}
+
+	maintain_x_ref(nn, input_layer, in);
 
 	/*
 	 * Notes on multi-edge nodes in the computational graph during
@@ -658,10 +697,10 @@ nn_feed_forward(nn_t *nn, layer_t *input_layer, tensor_t *in)
 
 			layer_iter_setedge(iter, origin, i);
 			in = origin ? origin->output : in;
-			l->input_x_ref = in;
 
 			if (l->ops->forw_prop(l->ctx, iter, in,
 			    l->output, l->weights)) {
+				layer_release_x(input_layer);
 				layer_iter_destroy(iter);
 				return -1;
 			}

@@ -202,6 +202,8 @@ struct layer {
 	layer_t *	links[];
 };
 
+void		layer_release_x(layer_t *);
+
 #endif
 
 tensor_t *	layer_get_x(layer_t *);

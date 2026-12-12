@@ -20,16 +20,17 @@ struct tensor {
 
 	vpu_addr_t	base_addr;
 	vpu_mem_t *	memobj;
-
-	/*
-	 * PRIVATE: Memory-mapped address (don't access directly).
-	 */
 	fpnum_t *	_values;
+
+	unsigned	refcnt;
 };
 
 #endif
 
 const tensor_dims_t *tensor_dims(const tensor_t *);
+
+void		tensor_incref(tensor_t *);
+void		tensor_decref(tensor_t *);
 
 vpu_addr_t	tensor_get_vals(tensor_t *);
 vpu_addr_t	tensor_get_item(tensor_t *, unsigned);

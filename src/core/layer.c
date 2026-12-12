@@ -87,6 +87,16 @@ err:
 }
 
 void
+layer_release_x(layer_t *l)
+{
+	if (l->input_x_ref) {
+		ASSERT(l->ops->flags & LI_SAVE_X_REF);
+		tensor_decref(l->input_x_ref);
+		l->input_x_ref = NULL;
+	}
+}
+
+void
 layer_destroy(layer_t *l)
 {
 	if (l->ops) {
@@ -97,6 +107,7 @@ layer_destroy(layer_t *l)
 			// Otherwise, free the context (if any).
 			free(l->ctx);
 		}
+		layer_release_x(l);
 	}
 	free(l->label);
 	free(l);
@@ -132,11 +143,31 @@ layer_make_label(layer_t *l)
 	return label;
 }
 
+/*
+ * layer_get_x() / layer_get_w(): get the layer's original input X
+ * or the weights W.  Layer implementations can use these functions
+ * during the backpropagation.
+ *
+ * => Only the single-input layers may use layer_get_x().
+ */
+
 tensor_t *
 layer_get_x(layer_t *l)
 {
-	ASSERT((l->ops->flags & LI_SAVE_X_REF) != 0);
-	ASSERT((l->ops->flags & LI_MULTI_INPUT) == 0);
+	ASSERT((l->flags & L_MULTI_IN) == 0);
+
+	if ((l->ops->flags & LI_SAVE_X_REF) == 0) {
+		return NULL;  // guard (must not be called if flag not set)
+	}
+	if (l->nparents) {
+		/*
+		 * Parent's output is this layer's input.  Note: this layer
+		 * can have only one parent, per API conditions.
+		 */
+		layer_t *origin = l->parents[0];
+		ASSERT(l->nparents == 1);
+		return origin->output;
+	}
 	return l->input_x_ref;
 }
 

@@ -170,10 +170,19 @@ nn_backprop(nn_t *nn, layer_t *initial_layer, tensor_t *initial_upstream_grad)
 		 * Diagnostic checks:
 		 * - Upstream gradient ∂L/∂O must have the same shape as O.
 		 * - Local gradient ∂L/∂W must have the shape as W.
-		 * - If not multi-input layer, then only one forward pass.
 		 */
 		ASSERT(tensor_eq_dims(&upstream_grad->dims, &l->output->dims));
 		ASSERT(weights_is_eq_spec(l->weights, l->local_grads));
+
+		if ((l->flags & L_NN_IN) != 0 &&
+		    (l->ops->flags & LI_SAVE_X_REF) != 0 &&
+		    !l->input_x_ref) {
+			nn_decl_errx(nn, NN_ERR_INVALID,
+			    "backpropagation can be invoked only once "
+			    "after the forward pass", NULL);
+			ret = -1;
+			goto out;
+		}
 
 		// Zero the gradient buffers.
 		if (l->local_grads) {
@@ -204,6 +213,9 @@ nn_backprop(nn_t *nn, layer_t *initial_layer, tensor_t *initial_upstream_grad)
 				goto out;
 			}
 		}
+
+		// Release the reference on input X tensor.
+		layer_release_x(l);
 
 		vpu_sync();
 	}

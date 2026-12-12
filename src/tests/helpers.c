@@ -331,6 +331,7 @@ run_layer_backprop_test(const layer_spec_t *spec, tensor_t *in,
 	TASSERT(ret == 0);
 
 	if (l->ops->flags & LI_SAVE_X_REF) {
+		tensor_incref(in);
 		l->input_x_ref = in;
 	}
 
@@ -423,6 +424,7 @@ run_loss_test(const layer_spec_t *spec, tensor_t *in,
 	TASSERT(ret == 0);
 
 	if (l->ops->flags & LI_SAVE_X_REF) {
+		tensor_incref(in);
 		l->input_x_ref = in;
 	}
 

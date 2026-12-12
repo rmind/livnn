@@ -73,6 +73,7 @@ tensor_create_n(unsigned b, unsigned c, unsigned h, unsigned w)
 	if ((t = calloc(1, sizeof(tensor_t))) == NULL) {
 		return NULL;
 	}
+	t->refcnt = 1;
 	t->batch_capacity = b;
 	t->batch_size = b;
 	t->dims.nchan = c;  // number of channels or depth
@@ -96,6 +97,10 @@ tensor_create(unsigned b, const tensor_dims_t *dims)
 __dso_public void
 tensor_destroy(tensor_t *t)
 {
+	ASSERT(t->refcnt > 0);
+	if (--t->refcnt) {
+		return;
+	}
 	if (t->_values) {
 		tensor_map_release(t);
 	}
@@ -104,6 +109,24 @@ tensor_destroy(tensor_t *t)
 	}
 	memset(t, 0, sizeof(tensor_t));  // diagnostic
 	free(t);
+}
+
+/*
+ * Referencing and release indicator.
+ */
+
+void
+tensor_incref(tensor_t *t)
+{
+	ASSERT(t->refcnt > 0);
+	t->refcnt++;
+}
+
+void
+tensor_decref(tensor_t *t)
+{
+	ASSERT(t->refcnt > 0);
+	tensor_destroy(t);
 }
 
 /*
