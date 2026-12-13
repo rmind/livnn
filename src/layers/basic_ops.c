@@ -228,14 +228,13 @@ scalar_forward(void *ctx, const layer_iter_t *,
 	const float c = layer->c;
 
 	ASSERT(len == tensor_get_size(out));
-	vec_copy(&v_in, &v_out, len);
 
 	switch (layer->op) {
 	case OP_ADD:
-		vec_xaddc(&v_out, len, c);
+		vec_multc_addc(&v_in, &v_out, len, 1, c);  // X + c
 		break;
 	case OP_MUL:
-		vec_xmultc(&v_out, len, c);
+		vec_multc_addc(&v_in, &v_out, len, c, 0);  // X * c
 		break;
 	case OP_POW:
 		/*
@@ -244,6 +243,7 @@ scalar_forward(void *ctx, const layer_iter_t *,
 		 * stability problem with derivative, if x is negative
 		 * and c is fractional.
 		 */
+		vec_copy(&v_in, &v_out, len);
 		vec_xpow(&v_out, len, c);
 		break;
 	default:
@@ -269,15 +269,15 @@ scalar_backprop(void *ctx, const layer_iter_t *iter,
 	}
 
 	ASSERT(len == tensor_get_size(downstream_grad));
-	vec_copy(&v_in, &v_out, len);
 
 	switch (layer->op) {
 	case OP_ADD:
 		// ∂L/∂X = ∂L/∂O
+		vec_copy(&v_in, &v_out, len);
 		break;
 	case OP_MUL:
 		// ∂L/∂X = ∂L/∂Y · c
-		vec_xmultc(&v_out, len, c);
+		vec_multc_addc(&v_in, &v_out, len, c, 0);
 		break;
 	case OP_POW:
 		/*

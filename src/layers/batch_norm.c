@@ -276,9 +276,8 @@ mini_batch_variance(bn_layer_t *layer, tensor_t *in, tensor_t *out,
 			const vpu_addr_t x = tensor_get_chan(in, item, c);
 			vpu_addr_t x_c = tensor_get_chan(out, item, c);
 
-			vec_copy(&x, &x_c, cvol);
-			vec_xaddc(&x_c, cvol, -mean[c]);  // x -= μ
-			vec_xpow(&x_c, cvol, 2);  // x²
+			vec_addc_multc(&x, &x_c, cvol, -mean[c], 1);  // x - μ
+			vec_xpow(&x_c, cvol, 2);  // (x - μ)²
 
 			vec_sum(&x_c, cvol, &tmp);
 			vec_xadd(&vsum_c, &tmp, 1);
@@ -378,9 +377,7 @@ batch_norm_forward(void *ctx, const layer_iter_t *,
 			 *	yᵢ = xᵢ * (γ / σ) + (β - μⱼ * γ / σ)
 			 *	   = xᵢ * scale + shift
 			 */
-			vec_copy(&x, &y, cvol);
-			vec_xmultc(&y, cvol, scale);
-			vec_xaddc(&y, cvol, shift);
+			vec_multc_addc(&x, &y, cvol, scale, shift);
 		}
 		vpu_flush();
 	}
@@ -418,9 +415,7 @@ mini_batch_backprop(bn_layer_t *layer, const unsigned c, tensor_t *x,
 		/*
 		 * Recompute x̂.
 		 */
-		vec_copy(&xc, &x_norm, cvol);
-		vec_xaddc(&x_norm, cvol, -mean);
-		vec_xmultc(&x_norm, cvol, inv_stddev);
+		vec_addc_multc(&xc, &x_norm, cvol, -mean, inv_stddev);
 
 		/*
 		 *   ∂L      b   (      ∂L  )
@@ -541,10 +536,8 @@ batch_norm_backprop(void *ctx, const layer_iter_t *iter,
 			vpu_addr_t dx = tensor_get_chan(
 			    downstream_grad, item, chan);
 
-			vec_copy(&dl, &dx, cvol);
-			vec_xmultc(&dx, cvol, a);
-			vec_xmult_addc(&dx, &xc, cvol, -b);
-			vec_xaddc(&dx, cvol, -c);
+			vec_multc_addc(&dl, &dx, cvol, a, -c);  // a * dl - c
+			vec_xmult_addc(&dx, &xc, cvol, -b);  // - b * x
 		}
 		vpu_flush();
 	}
