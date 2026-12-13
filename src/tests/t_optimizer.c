@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "nn_impl.h"
+#include "mathsubr.h"
 #include "utils.h"
 
 #include "helpers.h"
@@ -87,19 +88,28 @@ test_adamw(void)
 		0.0, -3.0, 0.0, 1.0
 	};
 	static const fpnum_t W_ITER1[] = {
-		-0.5099499, 0.1099899, -0.9099099, -0.2099799,
+		-0.5099499, 0.1099900, -0.9099099, -0.2099800,
 	};
 	static const fpnum_t W_ITER2[] = {
-		-0.5347444, 0.1441601, -0.9312198, -0.2414747,
+		-0.5165995, 0.1193760, -0.9165195, -0.2196625,
 	};
 	static const fpnum_t W_ITER102[] = {
-		-1.5024870, 1.2785238, -1.8942494, -1.3483633,
+		-1.5077012, 1.0592703, -1.9036412, -1.2171841,
+	};
+	// Moment estimates after the first iteration (m and v start at 0).
+	static const fpnum_t M_ITER1[] = {
+		0.23, -0.12, 0.31, 0.15,
+	};
+	static const fpnum_t V_ITER1[] = {
+		0.00529, 0.00144, 0.00961, 0.00225,
 	};
 	weights_t *w = create_weights(W, sizeof(W), NULL, 0);
 	weights_t *dw1 = create_weights(DW_ITER1, sizeof(DW_ITER1), NULL, 0);
 	weights_t *dw2 = create_weights(DW_ITER2, sizeof(DW_ITER2), NULL, 0);
 	vpu_addr_t v = weights_get_values(w, W_PARAM_WEIGHTS);
+	fpnum_t mv[2 * __arraycount(W)];
 	optimizer_t *ctx;
+	void *state;
 	int ret;
 
 	ctx = optimizer_create(&spec);
@@ -114,6 +124,20 @@ test_adamw(void)
 	optimizer_update(ctx, dw1, w);
 	TASSERT(vpu_sync() == 0);
 	TASSERT(validate_vec_eq(&v, W_ITER1, __arraycount(W_ITER1)));
+
+	/*
+	 * The optimizer state must hold the moment estimates.
+	 */
+	TASSERT(optimizer_wstate_nbytes(ctx, w) ==
+	    sizeof(uint64_t) + sizeof(mv));
+	state = optimizer_wstate_export(ctx, w);
+	TASSERT(state);
+	memcpy(mv, (const uint8_t *)state + sizeof(uint64_t), sizeof(mv));
+	free(state);
+
+	TASSERT(fpnum_vec_nearly_eq(mv, M_ITER1, __arraycount(M_ITER1)));
+	TASSERT(fpnum_vec_nearly_eq(mv + __arraycount(M_ITER1),
+	    V_ITER1, __arraycount(V_ITER1)));
 
 	/*
 	 * Update (second iteration).
@@ -222,7 +246,7 @@ test_optim_serialize(void)
 		0.8550000191, 1.7100000381, 2.5649998188, 3.4200000763
 	};
 	static const fpnum_t adamw_w[] = {
-		-5.4765062332, -2.7463760376, -0.9869601727, 0.4608312249
+		-0.0074740350, 0.9825505018, 1.9725755453, 2.9625999928
 	};
 	static const optimizer_id_t algos[] = { OPTIM_SGD, OPTIM_ADAMW };
 	static const fpnum_t *expected_w[] = { sgd_w, adamw_w };

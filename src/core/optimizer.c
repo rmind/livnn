@@ -21,7 +21,7 @@
 #include <string.h>
 
 #define	_OPTIM_PRIVATE
-#include "nn.h"
+#include "nn_impl.h"
 #include "weights.h"
 #include "tensor.h"
 #include "optimizer.h"
@@ -71,24 +71,32 @@ optimizer_destroy(optimizer_t *ctx)
 int
 optimizer_ensure_tempbuf(optimizer_t *ctx, unsigned nbufs, size_t len)
 {
-	tensor_t *tmpbuf = ctx->tmpbuf;
+	tensor_t *tmpbuf;
+
+	if (nbufs == 0) {
+		return 0;
+	}
 
 	/*
 	 * Allocate global temporary buffers, if the algorithm requires.
 	 *
-	 * Allocate the buffer based on greatest seen parameter size.
-	 * Simply re-allocate as needed, as we initialize layers.
+	 * Allocate the buffer based on greatest seen parameter size and
+	 * the greatest requested number of buffers.  Simply re-allocate
+	 * as needed, as we initialize layers.
 	 */
-	if (nbufs && (!tmpbuf || tensor_get_ivolume(tmpbuf) < len)) {
-		if (tmpbuf) {
-			tensor_destroy(tmpbuf);
+	if ((tmpbuf = ctx->tmpbuf) != NULL) {
+		const unsigned cur_nbufs = tmpbuf->batch_size;
+		const size_t cur_len = tensor_get_ivolume(tmpbuf);
+
+		if (cur_nbufs >= nbufs && cur_len >= len) {
+			return 0;
 		}
-		ctx->tmpbuf = tensor_create_n(nbufs, 1, 1, len);
-		if (!ctx->tmpbuf) {
-			return -1;
-		}
+		nbufs = MAX(nbufs, cur_nbufs);
+		len = MAX(len, cur_len);
+		tensor_destroy(tmpbuf);
 	}
-	return 0;
+	ctx->tmpbuf = tensor_create_n(nbufs, 1, 1, len);
+	return ctx->tmpbuf ? 0 : -1;
 }
 
 /*

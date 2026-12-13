@@ -94,9 +94,10 @@ adamw_paramstate_create(optimizer_t *ctx, const weights_param_t *wp)
 	}
 
 	/*
-	 * Also, a temporary buffer for intermediate values.
+	 * Also, two temporary buffers for intermediate values; see
+	 * adamw_update() for their use.
 	 */
-	if (optimizer_ensure_tempbuf(ctx, 1, len) == -1) {
+	if (optimizer_ensure_tempbuf(ctx, 2, len) == -1) {
 		adamw_paramstate_destroy(ctx, adamw);
 		return NULL;
 	}
@@ -184,11 +185,12 @@ adamw_update(void *state, const vpu_addr_t *dx, vpu_addr_t *x, size_t len)
 	const fpnum_t b2 = spec->adamw.beta2;
 	const fpnum_t epsilon = spec->adamw.epsilon;
 	fpnum_t weight_decay = spec->adamw.weight_decay;
-	vpu_addr_t tmp = tensor_get_item(ctx->tmpbuf, 0);
+	vpu_addr_t tmp0 = tensor_get_item(ctx->tmpbuf, 0);
+	vpu_addr_t tmp1 = tensor_get_item(ctx->tmpbuf, 1);
 	vpu_addr_t m = tensor_get_item(adamw->buf, 0);
 	vpu_addr_t v = tensor_get_item(adamw->buf, 1);
-	vpu_addr_t dx_sq = tmp, x_t = tmp;
-	fpnum_t alpha_t, b1t, b2t;
+	vpu_addr_t dx_sq = tmp0, v_sqrt = tmp0, m_div = tmp1;
+	fpnum_t alpha_t, epsilon_hat, b1t, b2t;
 
 	ASSERT(tensor_get_ivolume(adamw->buf) == len);
 	ASSERT(tensor_get_ivolume(ctx->tmpbuf) >= len);
@@ -254,7 +256,11 @@ adamw_update(void *state, const vpu_addr_t *dx, vpu_addr_t *x, size_t len)
 	 * the computation can be made more efficient as follows:
 	 *
 	 *	αᵗ = α * sqrt(1.0 − b2ᵗ) / (1.0 − b1ᵗ)
-	 *	x = x − αᵗ * m / (√v + ε)
+	 *	x = x − αᵗ * m / (√v + ε̂)
+	 *
+	 * Where ε̂ = ε * sqrt(1.0 − b2ᵗ), so that the result is exactly
+	 * equivalent to the Algorithm 1 (i.e. ε is added to √v_hat
+	 * rather than √v).
 	 *
 	 * In AdamW, the weight decay is applied during the update.
 	 * See Loshchilov & Hutter, (2017), p. 3, Algorithm 2:
@@ -264,7 +270,7 @@ adamw_update(void *state, const vpu_addr_t *dx, vpu_addr_t *x, size_t len)
 	 * We incorporate it into the efficient formula, therefore:
 	 *
 	 *	x += -η * λx
-	 *	x += −η * αᵗ * m / (√v + ε)
+	 *	x += −η * αᵗ * m / (√v + ε̂)
 	 */
 
 	if (spec->adamw.coupled) {
@@ -277,12 +283,16 @@ adamw_update(void *state, const vpu_addr_t *dx, vpu_addr_t *x, size_t len)
 	} else {
 		weight_decay *= eta;
 	}
-	vec_copy(x, &x_t, len);
-	vec_xmult_addc(x, &x_t, len, -weight_decay);  // x += -λx
 
-	vec_xpow(&v, len, 0.5);  // √v
-	vec_xaddc_div(&m, &v, len, epsilon);  // m_div = m / (√v + ε)
+	// x += -λx ; using equivalent: x *= (1 - λ)
+	vec_xmultc(x, len, 1.0 - weight_decay);
+
+	vec_copy(&v, &v_sqrt, len);
+	vec_xpow(&v_sqrt, len, 0.5);  // √v
+	vec_copy(&m, &m_div, len);
+	epsilon_hat = epsilon * sqrtf(1.0 - b2t);  // ε̂
+	vec_xaddc_div(&m_div, &v_sqrt, len, epsilon_hat);  // m / (√v + ε̂)
 
 	alpha_t = learning_rate * sqrtf(1.0 - b2t) / (1.0 - b1t);  // αᵗ
-	vec_xmult_addc(x, &m, len, -eta * alpha_t);  // x += -ηαᵗ * m_div
+	vec_xmult_addc(x, &m_div, len, -eta * alpha_t);  // x += -ηαᵗ * m_div
 }
