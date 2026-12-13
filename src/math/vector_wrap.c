@@ -49,6 +49,22 @@ vec_sum(const vpu_addr_t *vx, size_t n, vpu_addr_t *result)
 }
 
 void
+vec_addc_multc(const vpu_addr_t *vx, vpu_addr_t *vy, size_t n,
+    fpnum_t a, fpnum_t b)
+{
+	const vec_ops_t *ops = vpu_get_ops(V_VECTOR_OPS);
+	ops->addc_multc(vx, vy, n, a, b);
+}
+
+void
+vec_multc_addc(const vpu_addr_t *vx, vpu_addr_t *vy, size_t n,
+    fpnum_t a, fpnum_t b)
+{
+	const vec_ops_t *ops = vpu_get_ops(V_VECTOR_OPS);
+	ops->multc_addc(vx, vy, n, a, b);
+}
+
+void
 vec_mult(const vpu_addr_t *vx, const vpu_addr_t *vy,
     vpu_addr_t *vz, size_t n)
 {

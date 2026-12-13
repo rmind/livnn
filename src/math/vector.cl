@@ -15,6 +15,22 @@ vec_ocl_init(global float *x, const unsigned x_off, const float c)
 }
 
 kernel void
+vec_ocl_addc_multc(global const float *x, const unsigned x_off,
+    global float *y, const unsigned y_off, const float a, const float b)
+{
+	const size_t i = get_global_id(0);
+	y[i + y_off] = (x[i + x_off] + a) * b;
+}
+
+kernel void
+vec_ocl_multc_addc(global const float *x, const unsigned x_off,
+    global float *y, const unsigned y_off, const float a, const float b)
+{
+	const size_t i = get_global_id(0);
+	y[i + y_off] = (x[i + x_off] * a) + b;
+}
+
+kernel void
 vec_ocl_mult(global const float *x, const unsigned x_off,
     global const float *y, const unsigned y_off,
     global float *z, const unsigned z_off)

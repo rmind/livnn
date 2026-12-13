@@ -137,6 +137,44 @@ vec_cpu_sum(const vpu_addr_t *vx, size_t n, vpu_addr_t *vr)
 }
 
 /*
+ * vec_cpu_addc_multc: add a scalar to the first vector and scale it,
+ * storing the result in the second vector.  The two vectors may be the
+ * same (in-place operation), but must not otherwise overlap.
+ *
+ *	Yᵢ = (Xᵢ + a) * b
+ */
+static void
+vec_cpu_addc_multc(const vpu_addr_t *vx, vpu_addr_t *vy, size_t n,
+    fpnum_t a, fpnum_t b)
+{
+	const fpnum_t *x = vpu_addr_to_ptr(vx);
+	fpnum_t *y = vpu_addr_to_ptr(vy);
+
+	for (size_t i = 0; i < n; i++) {
+		y[i] = (x[i] + a) * b;
+	}
+}
+
+/*
+ * vec_cpu_multc_addc: scale the first vector and add a scalar, storing
+ * the result in the second vector.  The two vectors may be the same
+ * (in-place operation), but must not otherwise overlap.
+ *
+ *	Yᵢ = Xᵢ * a + b
+ */
+static void
+vec_cpu_multc_addc(const vpu_addr_t *vx, vpu_addr_t *vy, size_t n,
+    fpnum_t a, fpnum_t b)
+{
+	const fpnum_t *x = vpu_addr_to_ptr(vx);
+	fpnum_t *y = vpu_addr_to_ptr(vy);
+
+	for (size_t i = 0; i < n; i++) {
+		y[i] = (x[i] * a) + b;
+	}
+}
+
+/*
  * vec_cpu_mult: multiply two vectors and return the result in the third vector.
  *
  *	Z = X * Y
@@ -275,7 +313,9 @@ vec_cpu_ops_register(void)
 		.copy		= vec_cpu_copy,
 		.matmul		= vec_cpu_matmul,
 		.sum		= vec_cpu_sum,
+		.addc_multc	= vec_cpu_addc_multc,
 		.mult		= vec_cpu_mult,
+		.multc_addc	= vec_cpu_multc_addc,
 		.xmult		= vec_cpu_xmult,
 		.xadd		= vec_cpu_xadd,
 		.xpow		= vec_cpu_xpow,

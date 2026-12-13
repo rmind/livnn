@@ -55,6 +55,40 @@ test_vec_sum(vpu_addr_t *x, vpu_addr_t *y, vpu_addr_t *z)
 }
 
 static void
+test_vec_addc_multc(vpu_addr_t *x, vpu_addr_t *, vpu_addr_t *z)
+{
+	static const float expected_result[] = {
+		1.2, -1.8, 0.8, -1.4, 0.4, -1.0, 0.0, -0.6
+	};
+
+	// Out-of-place: Z = (X + a) * b (X must remain unchanged).
+	vec_addc_multc(x, z, N, -0.2, 2.0);
+	TASSERT(vpu_sync() == 0 && validate_vec_eq(z, expected_result, N));
+	TASSERT(validate_vec_eq(x, X, N));
+
+	// In-place: X = (X + a) * b.
+	vec_addc_multc(x, x, N, -0.2, 2.0);
+	TASSERT(vpu_sync() == 0 && validate_vec_eq(x, expected_result, N));
+}
+
+static void
+test_vec_multc_addc(vpu_addr_t *x, vpu_addr_t *, vpu_addr_t *z)
+{
+	static const float expected_result[] = {
+		0.3, -0.45, 0.2, -0.35, 0.1, -0.25, 0.0, -0.15
+	};
+
+	// Out-of-place: Z = X * a + b (X must remain unchanged).
+	vec_multc_addc(x, z, N, 0.5, -0.1);
+	TASSERT(vpu_sync() == 0 && validate_vec_eq(z, expected_result, N));
+	TASSERT(validate_vec_eq(x, X, N));
+
+	// In-place: X = X * a + b.
+	vec_multc_addc(x, x, N, 0.5, -0.1);
+	TASSERT(vpu_sync() == 0 && validate_vec_eq(x, expected_result, N));
+}
+
+static void
 test_vec_mult(vpu_addr_t *x, vpu_addr_t *y, vpu_addr_t *z)
 {
 	static const float expected_result[] = {
@@ -159,6 +193,8 @@ run_vec_tests(void)
 	static const vec_test_func_t test_funcs[] = {
 		test_vec_init_copy,
 		test_vec_sum,
+		test_vec_addc_multc,
+		test_vec_multc_addc,
 		test_vec_mult,
 		test_vec_xadd,
 		test_vec_xpow,

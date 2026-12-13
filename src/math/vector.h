@@ -1,5 +1,5 @@
 /*
-* Copyright (c) 2025 Mindaugas Rasiukevicius <rmind at noxt eu>
+* Copyright (c) 2025-2026 Mindaugas Rasiukevicius <rmind at noxt eu>
 * All rights reserved.
 *
 * Use is subject to license terms, as specified in the LICENSE file.
@@ -22,6 +22,10 @@ typedef struct {
 	int	(*matmul)(const matrix_t *, const matrix_t *,
 		    matrix_t *, unsigned);
 	void	(*sum)(const vpu_addr_t *, size_t, vpu_addr_t *);
+	void	(*addc_multc)(const vpu_addr_t *, vpu_addr_t *,
+		    size_t, fpnum_t, fpnum_t);
+	void	(*multc_addc)(const vpu_addr_t *, vpu_addr_t *,
+		    size_t, fpnum_t, fpnum_t);
 	void	(*mult)(const vpu_addr_t *, const vpu_addr_t *,
 		    vpu_addr_t *, size_t);
 	void	(*xmult)(vpu_addr_t *, const vpu_addr_t *, size_t);
@@ -49,6 +53,10 @@ int	vec_matmul(const matrix_t *, const matrix_t *, matrix_t *, unsigned);
 
 void	vec_sum(const vpu_addr_t *, size_t, vpu_addr_t *);
 
+void	vec_addc_multc(const vpu_addr_t *, vpu_addr_t *, size_t,
+	    fpnum_t, fpnum_t);
+void	vec_multc_addc(const vpu_addr_t *, vpu_addr_t *, size_t,
+	    fpnum_t, fpnum_t);
 void	vec_mult(const vpu_addr_t *, const vpu_addr_t *,
 	    vpu_addr_t *, size_t);
 void	vec_xmult(vpu_addr_t *, const vpu_addr_t *, size_t);

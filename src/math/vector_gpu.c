@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025 Mindaugas Rasiukevicius <rmind at noxt eu>
+ * Copyright (c) 2025-2026 Mindaugas Rasiukevicius <rmind at noxt eu>
  * All rights reserved.
  *
  * Use is subject to license terms, as specified in the LICENSE file.
@@ -38,6 +38,8 @@ static const char *kernels[] = {
 	[4] = "vec_ocl_xpow",
 	[5] = "vec_ocl_xaddc",
 	[6] = "vec_ocl_xaddc_div",
+	[7] = "vec_ocl_multc_addc",
+	[8] = "vec_ocl_addc_multc",
 	NULL,
 };
 
@@ -218,6 +220,20 @@ vec_ocl_xaddc_div(vpu_addr_t *vx, const vpu_addr_t *vy,
 	vpu_opencl_run(vec_ops[6], "ppf", n, vx, vy, c);
 }
 
+static void
+vec_ocl_multc_addc(const vpu_addr_t *vx, vpu_addr_t *vy, size_t n,
+    fpnum_t a, fpnum_t b)
+{
+	vpu_opencl_run(vec_ops[7], "ppff", n, vx, vy, a, b);
+}
+
+static void
+vec_ocl_addc_multc(const vpu_addr_t *vx, vpu_addr_t *vy, size_t n,
+    fpnum_t a, fpnum_t b)
+{
+	vpu_opencl_run(vec_ops[8], "ppff", n, vx, vy, a, b);
+}
+
 static int
 vec_ocl_ops_load(vpu_t *vpu)
 {
@@ -233,6 +249,8 @@ vec_ocl_ops_register(void)
 		.copy		= vec_ocl_copy,
 		.matmul		= vec_ocl_matmul,
 		.sum		= vec_ocl_sum,
+		.addc_multc	= vec_ocl_addc_multc,
+		.multc_addc	= vec_ocl_multc_addc,
 		.mult		= vec_ocl_mult,
 		.xmult		= vec_ocl_xmult,
 		.xadd		= vec_ocl_xadd,
