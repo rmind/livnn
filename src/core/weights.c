@@ -89,6 +89,7 @@ weights_create(unsigned flags, const weights_spec_t *ws)
 	 * Set the base pointers for each parameter.
 	 *
 	 * XXX: contiguous vs alignment for each param
+	 * (note: weights_copyout() relies on the contiguous layout)
 	 */
 	if ((w->memobj = vpu_mem_alloc(nbytes, VPU_RDWR)) == NULL) {
 		weights_destroy(w);
@@ -157,15 +158,22 @@ weights_get_values(weights_t *w, weights_id_t i)
 }
 
 /*
- * weights_copyout: copy out the weights (all parameters).  The output
- * vector size must be at least weights_total_size() * sizeof(fpnum_t).
+ * weights_copyout: copy out the first n values of the weights, where
+ * n is in units (rather than bytes) and at most weights_total_size().
+ * The output vector must have space for at least n values.
+ *
+ * => The parameters in the output vector will be laid out contiguously
+ *    and in order (W_PARAM_0, W_PARAM_1, etc).
+ *
+ * => Returns 0 on success and -1 on failure.
  */
-void
-weights_copyout(weights_t *w, fpnum_t *v)
+int
+weights_copyout(weights_t *w, fpnum_t *v, size_t n)
 {
 	vpu_addr_t vw = vpu_mem_addr(w->memobj);
-	const size_t nbytes = weights_total_size(w) * sizeof(fpnum_t);
-	vpu_mem_copyout(&vw, v, nbytes);
+
+	ASSERT(n <= weights_total_size(w));
+	return vpu_mem_copyout(&vw, v, n * sizeof(fpnum_t)) == 0 ? 0 : -1;
 }
 
 fpnum_t *

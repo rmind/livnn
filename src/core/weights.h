@@ -64,7 +64,7 @@ weights_param_t	weights_get(const weights_t *, weights_id_t);
 vpu_addr_t	weights_get_values(weights_t *, weights_id_t);
 vpu_addr_t	weights_get_accbuf(weights_t *, weights_id_t);
 
-void		weights_copyout(weights_t *, fpnum_t *);
+int		weights_copyout(weights_t *, fpnum_t *, size_t);
 fpnum_t *	weights_map_values(weights_t *, weights_id_t);
 
 void *		weights_param_getstate(weights_t *, weights_id_t);

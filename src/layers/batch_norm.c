@@ -50,6 +50,18 @@ typedef struct {
 	// Buffers for mean and variance values.
 	fpnum_t *	mean;
 	fpnum_t *	variance;
+
+	/*
+	 * Host buffer for ∂L/∂γ and ∂L/∂β, copied out from the gradients
+	 * in one operation.  Size: 2 * C values.
+	 */
+	fpnum_t *	dgrads;
+
+	/*
+	 * VPU scratch: [0] holds a temporary partial sum, followed by
+	 * C per-channel accumulators.  Accumulating all channels on the
+	 * VPU allows to use a single copyout.
+	 */
 	vpu_mem_t *	tmp_vars;
 
 	nn_t *		nn;
@@ -81,6 +93,7 @@ batch_norm_destroy(void *ctx)
 	if (layer->tmp_vars) {
 		vpu_mem_free(layer->tmp_vars);
 	}
+	free(layer->dgrads);
 	free(layer->variance);
 	free(layer->mean);
 	free(layer);
@@ -113,7 +126,8 @@ batch_norm_init(void *ctx, unsigned,
 	// Same dimensions
 	*out = *in;
 
-	layer->tmp_vars = vpu_mem_alloc(sizeof(float) * 2, VPU_RDWR);
+	layer->tmp_vars = vpu_mem_alloc(sizeof(float) * (1 + in->nchan),
+	    VPU_RDWR);
 	if (layer->tmp_vars == NULL) {
 		goto err;
 	}
@@ -127,6 +141,10 @@ batch_norm_init(void *ctx, unsigned,
 	}
 	layer->variance = calloc(in->nchan, sizeof(fpnum_t));
 	if (layer->variance == NULL) {
+		goto err;
+	}
+	layer->dgrads = calloc(2 * in->nchan, sizeof(fpnum_t));
+	if (layer->dgrads == NULL) {
 		goto err;
 	}
 	return 0;
@@ -173,78 +191,87 @@ batch_norm_init_params(const void *, weights_t *w)
 static inline fpnum_t *
 mini_batch_mean(bn_layer_t *layer, tensor_t *in, weights_t *w)
 {
-	const tensor_dims_t *dims = &in->dims;
+	const unsigned nchan = in->dims.nchan;
 	const size_t clen = tensor_get_cvolume(in);
 	const size_t n = in->batch_size * clen;
 	vpu_addr_t tmp = vpu_mem_addr(layer->tmp_vars);
-	vpu_addr_t vsum = vpu_mem_addr_at(&tmp, 1);
+	vpu_addr_t vsums = vpu_mem_addr_at(&tmp, 1);
 	fpnum_t *mavg_mean = get_mavg_mean(w);
+	fpnum_t *mean = layer->mean;
 
 	/*
 	 * Mini-batch mean.
 	 *
 	 * See the comment in batch_norm_forward() on the logic.
+	 *
+	 * Compute mean per "feature map" in each batch item ..
+	 *
+	 *	μⱼ = 1/n * ∑ xᵢⱼ
+	 *
+	 * Where ⱼ is the channel (c).
+	 *
+	 * Single feature map of W x H area is basically a channel in
+	 * a single batch item.  First, enqueue the sums for all channels,
+	 * accumulating them on the VPU; then copy them out in one go.
 	 */
-	for (unsigned c = 0; c < dims->nchan; c++) {
-		fpnum_t sum;
+	vec_init(&vsums, 0, nchan);
+	for (unsigned c = 0; c < nchan; c++) {
+		vpu_addr_t vsum_c = vpu_mem_addr_at(&vsums, c);
 
-		/*
-		 * Compute mean per "feature map" in each batch item ..
-		 *
-		 *	μⱼ = 1/n * ∑ xᵢⱼ
-		 *
-		 * Where ⱼ is the channel (c).
-		 *
-		 * Single feature map of W x H area is basically a
-		 * channel in a single batch item.
-		 */
-		vec_init(&vsum, 0, 1);
 		for (unsigned item = 0; item < in->batch_size; item++) {
 			vpu_addr_t x = tensor_get_chan(in, item, c);
 			vec_sum(&x, clen, &tmp);
-			vec_xadd(&vsum, &tmp, 1);
+			vec_xadd(&vsum_c, &tmp, 1);
 		}
-		vpu_mem_copyout(&vsum, &sum, sizeof(float));
+	}
+	if (vpu_mem_copyout(&vsums, mean, nchan * sizeof(fpnum_t)) != 0) {
+		return NULL;
+	}
 
-		ASSERT(n > 0);
-		layer->mean[c] = sum / n;
+	ASSERT(n > 0);
+	for (unsigned c = 0; c < nchan; c++) {
+		mean[c] /= n;
 
 		/*
 		 * Exponential moving average for mean.
 		 */
-		mavg_mean[c] = (layer->mean[c] * layer->decay) +
+		mavg_mean[c] = (mean[c] * layer->decay) +
 		    mavg_mean[c] * (1.0 - layer->decay);
 	}
-	return layer->mean;
+	return mean;
 }
 
 static inline fpnum_t *
 mini_batch_variance(bn_layer_t *layer, tensor_t *in, tensor_t *out,
     const fpnum_t * restrict mean, weights_t *w)
 {
-	fpnum_t *var = layer->variance;
-	fpnum_t *mavg_var = get_mavg_variance(w);
 	const tensor_dims_t *dims = &in->dims;
+	const unsigned nchan = dims->nchan;
 	const size_t cvol = tensor_get_cvolume(in);
 	const size_t n = in->batch_size * cvol;
 	const size_t ma_n = MAX(n - 1, 1);
 	vpu_addr_t tmp = vpu_mem_addr(layer->tmp_vars);
-	vpu_addr_t vsum = vpu_mem_addr_at(&tmp, 1);
+	vpu_addr_t vsums = vpu_mem_addr_at(&tmp, 1);
+	fpnum_t *mavg_var = get_mavg_variance(w);
+	fpnum_t *var = layer->variance;
 
 	ASSERT(n > 0);
 	ASSERT(tensor_eq_dims(dims, &out->dims));
 
-	for (unsigned c = 0; c < dims->nchan; c++) {
-		fpnum_t sqsum;
+	/*
+	 * Calculate per-channel variance:
+	 *
+	 *	σ²ⱼ = 1/n * ∑ (xᵢⱼ - μⱼ)²
+	 *
+	 * As with the mean, enqueue the sums of squares for all channels
+	 * and then copy them out in one go.
+	 *
+	 * Note: we (ab)use the output tensor as a temporary buffer.
+	 */
+	vec_init(&vsums, 0, nchan);
+	for (unsigned c = 0; c < nchan; c++) {
+		vpu_addr_t vsum_c = vpu_mem_addr_at(&vsums, c);
 
-		/*
-		 * Calculate per-channel variance:
-		 *
-		 *	σ²ⱼ = 1/n * ∑ (xᵢⱼ - μⱼ)²
-		 *
-		 * Note: we (ab)use the output tensor as a temporary buffer.
-		 */
-		vec_init(&vsum, 0, 1);
 		for (unsigned item = 0; item < in->batch_size; item++) {
 			const vpu_addr_t x = tensor_get_chan(in, item, c);
 			vpu_addr_t x_c = tensor_get_chan(out, item, c);
@@ -254,9 +281,16 @@ mini_batch_variance(bn_layer_t *layer, tensor_t *in, tensor_t *out,
 			vec_xpow(&x_c, cvol, 2);  // x²
 
 			vec_sum(&x_c, cvol, &tmp);
-			vec_xadd(&vsum, &tmp, 1);
+			vec_xadd(&vsum_c, &tmp, 1);
 		}
-		vpu_mem_copyout(&vsum, &sqsum, sizeof(float));
+	}
+	if (vpu_mem_copyout(&vsums, var, nchan * sizeof(fpnum_t)) != 0) {
+		return NULL;
+	}
+
+	for (unsigned c = 0; c < nchan; c++) {
+		const fpnum_t sqsum = var[c];
+
 		var[c] = sqsum / n;
 
 		/*
@@ -305,7 +339,13 @@ batch_norm_forward(void *ctx, const layer_iter_t *,
 	 */
 	if (nn_backprop_enabled(layer->nn) || layer->force_stats_calc) {
 		mean = mini_batch_mean(layer, in, w);
+		if (mean == NULL) {
+			return -1;
+		}
 		var = mini_batch_variance(layer, in, out, mean, w);
+		if (var == NULL) {
+			return -1;
+		}
 		vpu_sync();
 	} else {
 		/* Use the learned mean/variance. */
@@ -321,7 +361,10 @@ batch_norm_forward(void *ctx, const layer_iter_t *,
 		for (unsigned c = 0; c < dims->nchan; c++) {
 			const vpu_addr_t x = tensor_get_chan(in, item, c);
 			vpu_addr_t y = tensor_get_chan(out, item, c);
-			const fpnum_t stddev = sqrtf(var[c] + layer->epsilon);
+			const fpnum_t inv_stddev =
+			    1.0 / sqrtf(var[c] + layer->epsilon);
+			const fpnum_t scale = gamma[c] * inv_stddev;
+			const fpnum_t shift = beta[c] - mean[c] * scale;
 
 			/*
 			 * Normalize and scale & shift:
@@ -329,15 +372,15 @@ batch_norm_forward(void *ctx, const layer_iter_t *,
 			 *	x̂ = (xᵢ - μⱼ) / σ
 			 *	yᵢ = γ * x̂ + β
 			 *
-			 * Per single feature map of W x H area.
+			 * Per single feature map of W x H area.  Folding
+			 * the constants, such that:
+			 *
+			 *	yᵢ = xᵢ * (γ / σ) + (β - μⱼ * γ / σ)
+			 *	   = xᵢ * scale + shift
 			 */
-
 			vec_copy(&x, &y, cvol);
-			vec_xaddc(&y, cvol, -mean[c]);
-			vec_xmultc(&y, cvol, 1.0 / stddev);  // x̂
-
-			vec_xmultc(&y, cvol, gamma[c]);
-			vec_xaddc(&y, cvol, beta[c]);
+			vec_xmultc(&y, cvol, scale);
+			vec_xaddc(&y, cvol, shift);
 		}
 		vpu_flush();
 	}
@@ -421,20 +464,39 @@ batch_norm_backprop(void *ctx, const layer_iter_t *iter,
 	/*
 	 * Derivatives are defined in Ioffe & Szegedy (2015), page 4.
 	 * In practice, we use a faster simplification.
+	 *
+	 * Phase 1: enqueue the calculation of ∂L/∂γ and ∂L/∂β for all
+	 * channels.  Each channel uses its own region of the downstream
+	 * gradient as a scratch buffer, so the channels do not interfere.
 	 */
 	for (unsigned chan = 0; chan < nchan; chan++) {
 		vpu_addr_t vdgamma_c = vpu_mem_addr_at(&dgamma, chan);
 		vpu_addr_t vdbeta_c = vpu_mem_addr_at(&dbeta, chan);
-		fpnum_t dgamma_c, dbeta_c;
 
-		/*
-		 * Calculating ∂L/∂γ and ∂L/∂β.
-		 */
 		mini_batch_backprop(layer, chan, x, upstream_grad,
 		    downstream_grad, &vdgamma_c, &vdbeta_c);
-		vpu_mem_copyout(&vdgamma_c, &dgamma_c, sizeof(float));
-		vpu_mem_copyout(&vdbeta_c, &dbeta_c, sizeof(float));
-		vpu_sync();
+	}
+
+	/*
+	 * Copy out ∂L/∂γ and ∂L/∂β of all channels with a single
+	 * operation (and a single wait).  These are the two leading
+	 * parameters, therefore copy out just the first 2 * C values:
+	 * [γ₀ .. γ_C-1, β₀ .. β_C-1].
+	 */
+	ASSERT(weights_get(grads, W_PARAM_GAMMA).size == nchan);
+	ASSERT(weights_get(grads, W_PARAM_BETA).size == nchan);
+
+	if (weights_copyout(grads, layer->dgrads, 2 * nchan) == -1) {
+		return -1;
+	}
+
+	/*
+	 * Phase 2: calculate ∂L/∂X for each channel, which overwrites
+	 * the scratch values in the downstream gradient.
+	 */
+	for (unsigned chan = 0; chan < nchan; chan++) {
+		const fpnum_t dgamma_c = layer->dgrads[chan];
+		const fpnum_t dbeta_c = layer->dgrads[nchan + chan];
 
 		/*
 		 * Calculating ∂L/∂X.
