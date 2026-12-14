@@ -371,20 +371,20 @@ err:
  */
 static inline void
 weights_std_init(weights_t *wp, weight_init_func_t id,
-    const tensor_dims_t *in, const tensor_dims_t *out)
+    const size_t fan_in, const size_t fan_out)
 {
 	weights_param_t w = weights_get(wp, W_PARAM_WEIGHTS);
 	weights_param_t b = weights_get(wp, W_PARAM_BIAS);
 
 	switch (id) {
 	case WI_GLOROT_UNIFORM:
-		glorot_uniform_init(&w.values, w.size, in, out);
+		glorot_uniform_init(&w.values, w.size, fan_in, fan_out);
 		break;
 	case WI_LECUN_NORMAL:
-		lecun_normal_init(&w.values, w.size, in, out);
+		lecun_normal_init(&w.values, w.size, fan_in, fan_out);
 		break;
 	case WI_KAIMING_NORMAL:
-		he_normal_init(&w.values, w.size, in, out);
+		he_normal_init(&w.values, w.size, fan_in, fan_out);
 		break;
 	default:
 		vec_init(&w.values, 0, w.size);
@@ -437,8 +437,9 @@ nn_init_weights(nn_t *nn)
 			continue;
 		}
 		if (ws) {
-			weights_std_init(w, ws->param_init,
-			    in, &l->output->dims);
+			weights_spec_t wspec = ops->calc_params(l->ctx, in);
+			size_t fan_in = wspec.fan_in, fan_out = wspec.fan_out;
+			weights_std_init(w, ws->param_init, fan_in, fan_out);
 			continue;
 		}
 		nn_decl_errx(nn, NN_ERR_INVALID,

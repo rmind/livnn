@@ -155,6 +155,9 @@ conv_calc_params(const void *ctx, const tensor_dims_t *in)
 			[W_PARAM_WEIGHTS] = kvol * in->nchan * layer->filters,
 			[W_PARAM_BIAS] = layer->filters,
 		},
+		/* Each output unit sees a kernel-sized patch per channel. */
+		.fan_in = kvol * in->nchan,
+		.fan_out = kvol * layer->filters,
 	};
 }
 

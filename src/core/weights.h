@@ -52,6 +52,15 @@ typedef struct {
 typedef struct {
 	size_t		sizes[W_PARAM_COUNT];
 	uint8_t		flags[W_PARAM_COUNT];
+
+	/*
+	 * Fan-in: the number of inputs feeding a single output unit.
+	 * Fan-out: the number of outputs a single input unit feeds.
+	 *
+	 * Used by the common weight initialization methods.
+	 */
+	size_t		fan_in;
+	size_t		fan_out;
 } weights_spec_t;
 
 weights_t *	weights_create(unsigned, const weights_spec_t *);

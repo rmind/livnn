@@ -83,10 +83,8 @@ truncated_normal_rnd_init(vpu_addr_t *vw, size_t n, float mean, float stddev)
  */
 void
 lecun_normal_init(vpu_addr_t *vw, const size_t n,
-    const tensor_dims_t *in, const tensor_dims_t *)
+    const size_t n_in, const size_t)
 {
-	const size_t n_in = in->nchan * in->height * in->width;
-
 	/*
 	 * Truncating a normal distribution at +-2 standard deviations
 	 * shrinks its actual (effective) standard deviation by a factor
@@ -110,9 +108,8 @@ lecun_normal_init(vpu_addr_t *vw, const size_t n,
  */
 void
 he_normal_init(vpu_addr_t *vw, const size_t n,
-    const tensor_dims_t *in, const tensor_dims_t *)
+    const size_t n_in, const size_t)
 {
-	const size_t n_in = in->nchan * in->height * in->width;
 	const fpnum_t stddev = sqrtf(2.0 / n_in);
 	normal_rnd_init(vw, n, 0, stddev);
 }
@@ -129,10 +126,8 @@ he_normal_init(vpu_addr_t *vw, const size_t n,
  */
 void
 glorot_uniform_init(vpu_addr_t *vw, const size_t n,
-    const tensor_dims_t *in, const tensor_dims_t *out)
+    const size_t n_in, const size_t n_out)
 {
-	const size_t n_in = in->nchan * in->height * in->width;
-	const size_t n_out = out->nchan * out->height * out->width;
 	const fpnum_t m = sqrtf(6.0) / sqrtf(n_in + n_out);
 	uniform_rnd_init(vw, n, -m, m);
 }

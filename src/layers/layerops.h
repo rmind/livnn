@@ -16,13 +16,13 @@
  */
 
 void	lecun_normal_init(vpu_addr_t *, const size_t,
-	    const tensor_dims_t *, const tensor_dims_t *);
+	    const size_t, const size_t);
 
 void	he_normal_init(vpu_addr_t *, const size_t,
-	    const tensor_dims_t *, const tensor_dims_t *);
+	    const size_t, const size_t);
 
 void	glorot_uniform_init(vpu_addr_t *, const size_t,
-	    const tensor_dims_t *, const tensor_dims_t *);
+	    const size_t, const size_t);
 
 /*
  * Convolution/pooling layer transformations.

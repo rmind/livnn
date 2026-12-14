@@ -70,6 +70,8 @@ linear_calc_params(const void *ctx, const tensor_dims_t *in)
 			[W_PARAM_WEIGHTS] = inputs * layer->outputs,
 			[W_PARAM_BIAS] = layer->outputs,
 		},
+		.fan_in = inputs,
+		.fan_out = layer->outputs,
 	};
 }
 
