@@ -306,6 +306,7 @@ run_layer_backprop_test(const layer_spec_t *spec, tensor_t *in,
 	tensor_dims_t out_dims = { 0 };
 	tensor_t *out, *out_grad;
 	layer_iter_t *iter;
+	vpu_addr_t vals;
 	void *expected_vals;
 	unsigned count;
 	va_list ap;
@@ -346,8 +347,14 @@ run_layer_backprop_test(const layer_spec_t *spec, tensor_t *in,
 	iter = layer_iter_mock(l);
 	TASSERT(iter);
 
-	/* Run backpropagation; get the gradients. */
+	/*
+	 * Run backpropagation; get the gradients.  The downstream gradient
+	 * buffer is reused across the iterations, therefore fill it with
+	 * garbage: the layer must overwrite it.
+	 */
 	out_grad = tensor_create(in->batch_size, &in->dims);
+	vals = tensor_get_vals(out_grad);
+	vec_init(&vals, 1234, tensor_get_size(out_grad));
 	ret = l->ops->back_prop(l->ctx, iter, loss, out_grad, l->local_grads);
 	TASSERT(ret == 0);
 

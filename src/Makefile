@@ -162,6 +162,7 @@ OBJS+=		layers/sigmoid_bce.o
 OBJS+=		layers/basic_ops.o
 OBJS+=		layers/subr/im2col.o
 OBJS+=		layers/subr/im2col_gpu.o
+OBJS+=		layers/subr/pool_gpu.o
 
 OBJS+=		layers/nnmath/activation.o
 OBJS+=		layers/nnmath/activation_gpu.o

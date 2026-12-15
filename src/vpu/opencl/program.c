@@ -142,14 +142,17 @@ vpu_opencl_run(const vpu_op_t *op, const char *fmt, size_t n, ...)
 	va_start(ap, n);
 	while (*fmt) {
 		vpu_addr_t *vm;
-		uint64_t u, d;
+		uint64_t d;
+		uint32_t u;
 		unsigned off;
 		float f;
 
 		switch(*fmt) {
-		case 'p':  // VPU / GPU memory object.
+		case 'p':  // VPU / GPU memory object of at least n floats.
+		case 'P':  // Any size (diagnostic-only difference)
 			vm = va_arg(ap, vpu_addr_t *);
-			vpu_addr_verify(vm, n * sizeof(float));
+			vpu_addr_verify(vm,
+			    (*fmt == 'p') ? n * sizeof(float) : 0);
 			off = vm->off / sizeof(float);
 
 			err = clSetKernelArg(op->kernel, i++,
@@ -161,8 +164,8 @@ vpu_opencl_run(const vpu_op_t *op, const char *fmt, size_t n, ...)
 			f = (float)va_arg(ap, double);
 			err = clSetKernelArg(op->kernel, i++, sizeof(f), &f);
 			break;
-		case 'u':  // uint64_t
-			u = va_arg(ap, uint64_t);
+		case 'u':  // uint32_t
+			u = va_arg(ap, uint32_t);
 			err = clSetKernelArg(op->kernel, i++, sizeof(u), &u);
 			break;
 		case 'd':  // int64_t

@@ -56,6 +56,25 @@ void	im2col_check_dims(const tensor_t *, const unsigned, const unsigned,
 
 #endif
 
+#ifdef _POOL_IMPL_PRIVATE
+
+typedef struct {
+	unsigned	kernel_size;
+	unsigned	stride;
+	unsigned	padding;
+} pool_layer_t;
+
+typedef struct {
+	void	(*maxpool_forward)(const pool_layer_t *, tensor_t *, tensor_t *);
+	void	(*maxpool_backward)(const pool_layer_t *, tensor_t *,
+		    tensor_t *, tensor_t *);
+	void	(*avgpool_forward)(const pool_layer_t *, tensor_t *, tensor_t *);
+	void	(*avgpool_backward)(const pool_layer_t *, tensor_t *,
+		    tensor_t *);
+} pool_ops_t;
+
+#endif
+
 /*
  * Softmax and loss functions.
  */

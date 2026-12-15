@@ -84,6 +84,7 @@ typedef enum {
 	V_VECTOR_OPS	= 1,
 	V_ACTIVATIONS	= 2,
 	V_IM2COL_OPS	= 3,
+	V_POOL_OPS	= 4,
 	V_OPS_COUNT,
 } vpu_ops_id_t;
 

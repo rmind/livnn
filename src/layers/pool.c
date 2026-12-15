@@ -21,38 +21,45 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <math.h>
 #include <float.h>
 #include <limits.h>
 
+#define	_POOL_IMPL_PRIVATE
 #include "nn_impl.h"
 #include "tensor.h"
 #include "layer.h"
 #include "layerops.h"
 #include "mathsubr.h"
+#include "vpu_impl.h"
+#include "vpu_cpu_impl.h"
 #include "utils.h"
-
-typedef struct {
-	unsigned	kernel_size;
-	unsigned	stride;
-	unsigned	padding;
-} pool_layer_t;
 
 typedef fpnum_t (*pool_func_t)(const fpnum_t, const fpnum_t);
 
 static void *
-pool_create(nn_t *, const layer_spec_t *spec)
+pool_create(nn_t *nn, const layer_spec_t *spec)
 {
+	const unsigned padding =
+	    (spec->padding == LAYER_PAD_HALFKSIZE) ?
+	    (spec->kernel_size / 2) : (unsigned)spec->padding;
 	pool_layer_t *layer;
+
+	// Each window must contain at least one input element.
+	if (padding >= spec->kernel_size) {
+		nn_decl_errx(nn, NN_ERR_INVALID, "pooling padding (%d) must be "
+		    "smaller than the kernel size (%u)", spec->padding,
+		    spec->kernel_size);
+		return NULL;
+	}
 
 	if ((layer = calloc(1, sizeof(pool_layer_t))) == NULL) {
 		return NULL;
 	}
 
 	layer->kernel_size = spec->kernel_size;
-	layer->padding =
-	    (spec->padding == LAYER_PAD_HALFKSIZE) ?
-	    (spec->kernel_size / 2) : (unsigned)spec->padding;
+	layer->padding = padding;
 	layer->stride = MAX(spec->stride, 1);
 
 	return layer;
@@ -166,45 +173,40 @@ pool_2d(const pool_layer_t *layer, const fpnum_t acc_init_val,
 	}
 }
 
-__always_inline static inline int
-pool_forward(pool_layer_t *layer, const fpnum_t acc_init_val,
+__always_inline static inline void
+pool_forward(const pool_layer_t *layer, const fpnum_t acc_init_val,
     const unsigned div, pool_func_t acc_op, tensor_t *in, tensor_t *out)
 {
-	const tensor_dims_t *dims = &in->dims;
+	const unsigned nplanes = in->batch_size * in->dims.nchan;
+	const size_t in_psize = in->dims.height * in->dims.width;
+	const size_t out_psize = out->dims.height * out->dims.width;
+	const vpu_addr_t vin = tensor_get_vals(in);
+	const vpu_addr_t vout = tensor_get_vals(out);
+	const fpnum_t *x = vpu_addr_to_ptr(&vin);
+	fpnum_t *v_out = vpu_addr_to_ptr(&vout);
 
-	for (unsigned item = 0; item < in->batch_size; item++) {
-		for (unsigned c = 0; c < dims->nchan; c++) {
-			const fpnum_t *x = tensor_map_chan(in, item, c);
-			fpnum_t *v_out = tensor_map_chan(out, item, c);
-
-			pool_2d(layer, acc_init_val, div, acc_op,
-			    x, &in->dims, &out->dims, v_out);
-		}
+	/*
+	 * Each channel of each batch item is a separate 2D plane.
+	 */
+	for (unsigned i = 0; i < nplanes; i++) {
+		pool_2d(layer, acc_init_val, div, acc_op,
+		    x + (i * in_psize), &in->dims, &out->dims,
+		    v_out + (i * out_psize));
 	}
-	return 0;
 }
 
-/*
- * Provide two layers: maxpool and avgpool.
- */
-
-__hot_func static int
-maxpool_forward(void *ctx, const layer_iter_t *,
-    tensor_t *in, tensor_t *out, weights_t *)
+__hot_func static void
+cpu_maxpool_forward(const pool_layer_t *layer, tensor_t *in, tensor_t *out)
 {
-	pool_layer_t *layer = ctx;
-
-	return pool_forward(layer, FPNUM_MIN, 1, pool_max, in, out);
+	pool_forward(layer, FPNUM_MIN, 1, pool_max, in, out);
 }
 
-__hot_func static int
-avgpool_forward(void *ctx, const layer_iter_t *,
-    tensor_t *in, tensor_t *out, weights_t *)
+__hot_func static void
+cpu_avgpool_forward(const pool_layer_t *layer, tensor_t *in, tensor_t *out)
 {
-	pool_layer_t *layer = ctx;
 	const unsigned ks = layer->kernel_size * layer->kernel_size;
 
-	return pool_forward(layer, 0, ks, pool_sum, in, out);
+	pool_forward(layer, 0, ks, pool_sum, in, out);
 }
 
 /*
@@ -238,7 +240,7 @@ maxpool_backprop_c(const pool_layer_t *layer, const tensor_dims_t *in,
 			// Compute the offset of the ∂L/∂O element.
 			const unsigned v_off = y * w_out + x;
 			fpnum_t mval = FPNUM_MIN;
-			unsigned taken_idx = 0;
+			unsigned taken_idx = UINT_MAX;
 
 			/*
 			 * Iterate through the receptive field (K x K).
@@ -266,8 +268,10 @@ maxpool_backprop_c(const pool_layer_t *layer, const tensor_dims_t *in,
 				}
 			}
 
-			// Take the upstream value.
-			dx[taken_idx] += dl[v_off];
+			// Take the upstream value if this element was the max.
+			if (taken_idx != UINT_MAX) {
+				dx[taken_idx] += dl[v_off];
+			}
 		}
 	}
 }
@@ -276,25 +280,13 @@ static int
 maxpool_backprop(void *ctx, const layer_iter_t *iter, tensor_t *upstream_grad,
     tensor_t *downstream_grad, weights_t *)
 {
-	pool_layer_t *layer = ctx;
-	const tensor_dims_t *odims = tensor_dims(upstream_grad);
-	const tensor_dims_t *idims;
+	const pool_ops_t *ops = vpu_get_ops(V_POOL_OPS);
 	tensor_t *x;
 
 	if ((x = layer_get_x(layer_iter_getlayer(iter))) == NULL) {
 		return -1;
 	}
-	idims = tensor_dims(x);
-
-	for (unsigned item = 0; item < x->batch_size; item++) {
-		for (unsigned c = 0; c < idims->nchan; c++) {
-			fpnum_t *dl = tensor_map_chan(upstream_grad, item, c);
-			fpnum_t *in_x = tensor_map_chan(x, item, c);
-			fpnum_t *dx = tensor_map_chan(downstream_grad, item, c);
-
-			maxpool_backprop_c(layer, idims, odims, dl, in_x, dx);
-		}
-	}
+	ops->maxpool_backward(ctx, x, upstream_grad, downstream_grad);
 	return 0;
 }
 
@@ -341,6 +333,7 @@ avgpool_backprop_c(const pool_layer_t *layer, const tensor_dims_t *in,
 					continue;
 				}
 
+				// Distribute across all inputs in the window.
 				for (unsigned kx = 0; kx < ksize; kx++) {
 					const unsigned x_in = (x * s) + kx - p;
 					unsigned off;
@@ -358,28 +351,59 @@ avgpool_backprop_c(const pool_layer_t *layer, const tensor_dims_t *in,
 }
 
 static int
-avgpool_backprop(void *ctx, const layer_iter_t *iter, tensor_t *upstream_grad,
+avgpool_backprop(void *ctx, const layer_iter_t *, tensor_t *upstream_grad,
     tensor_t *downstream_grad, weights_t *)
 {
-	pool_layer_t *layer = ctx;
-	const tensor_dims_t *odims = &upstream_grad->dims;
-	const tensor_dims_t *idims;
-	tensor_t *x;
-
-	if ((x = layer_get_x(layer_iter_getlayer(iter))) == NULL) {
-		return -1;
-	}
-	idims = tensor_dims(x);
-
-	for (unsigned item = 0; item < x->batch_size; item++) {
-		for (unsigned c = 0; c < idims->nchan; c++) {
-			fpnum_t *dl = tensor_map_chan(upstream_grad, item, c);
-			fpnum_t *dx = tensor_map_chan(downstream_grad, item, c);
-
-			avgpool_backprop_c(layer, idims, odims, dl, dx);
-		}
-	}
+	const pool_ops_t *ops = vpu_get_ops(V_POOL_OPS);
+	ops->avgpool_backward(ctx, upstream_grad, downstream_grad);
 	return 0;
+}
+
+static void
+cpu_maxpool_backward(const pool_layer_t *layer, tensor_t *x,
+    tensor_t *upstream_grad, tensor_t *downstream_grad)
+{
+	const tensor_dims_t *idims = &downstream_grad->dims;
+	const tensor_dims_t *odims = &upstream_grad->dims;
+	const unsigned nplanes = downstream_grad->batch_size * idims->nchan;
+	const size_t in_psize = idims->height * idims->width;
+	const size_t out_psize = odims->height * odims->width;
+	const vpu_addr_t vx = tensor_get_vals(x);
+	const vpu_addr_t vdl = tensor_get_vals(upstream_grad);
+	const vpu_addr_t vdx = tensor_get_vals(downstream_grad);
+	const fpnum_t *in_x = vpu_addr_to_ptr(&vx);
+	const fpnum_t *dl = vpu_addr_to_ptr(&vdl);
+	fpnum_t *dx = vpu_addr_to_ptr(&vdx);
+
+	ASSERT(tensor_eq_dims(&x->dims, idims));
+	memset(dx, 0, tensor_get_nbytes(downstream_grad));
+
+	for (unsigned i = 0; i < nplanes; i++) {
+		maxpool_backprop_c(layer, idims, odims, dl + (i * out_psize),
+		    in_x + (i * in_psize), dx + (i * in_psize));
+	}
+}
+
+static void
+cpu_avgpool_backward(const pool_layer_t *layer,
+    tensor_t *upstream_grad, tensor_t *downstream_grad)
+{
+	const tensor_dims_t *idims = &downstream_grad->dims;
+	const tensor_dims_t *odims = &upstream_grad->dims;
+	const unsigned nplanes = downstream_grad->batch_size * idims->nchan;
+	const size_t in_psize = idims->height * idims->width;
+	const size_t out_psize = odims->height * odims->width;
+	const vpu_addr_t vdl = tensor_get_vals(upstream_grad);
+	const vpu_addr_t vdx = tensor_get_vals(downstream_grad);
+	const fpnum_t *dl = vpu_addr_to_ptr(&vdl);
+	fpnum_t *dx = vpu_addr_to_ptr(&vdx);
+
+	memset(dx, 0, tensor_get_nbytes(downstream_grad));
+
+	for (unsigned i = 0; i < nplanes; i++) {
+		avgpool_backprop_c(layer, idims, odims,
+		    dl + (i * out_psize), dx + (i * in_psize));
+	}
 }
 
 static void
@@ -391,8 +415,41 @@ pool_symbolic_descr(const void *ctx, FILE *fp)
 	fprintf(fp, "%ux%u", ks, ks);
 	if (layer->padding)
 		fprintf(fp, "-p%u", layer->padding);
-	if (layer->stride)
-		fprintf(fp, "-s%u", layer->stride);
+	fprintf(fp, "-s%u", layer->stride);
+}
+
+/*
+ * Provide two layers: maxpool and avgpool.
+ */
+
+static int
+maxpool_forward(void *ctx, const layer_iter_t *,
+    tensor_t *in, tensor_t *out, weights_t *)
+{
+	const pool_ops_t *ops = vpu_get_ops(V_POOL_OPS);
+	ops->maxpool_forward(ctx, in, out);
+	return 0;
+}
+
+static int
+avgpool_forward(void *ctx, const layer_iter_t *,
+    tensor_t *in, tensor_t *out, weights_t *)
+{
+	const pool_ops_t *ops = vpu_get_ops(V_POOL_OPS);
+	ops->avgpool_forward(ctx, in, out);
+	return 0;
+}
+
+static void __constructor_p(1000)
+pool_cpu_ops_register(void)
+{
+	static const pool_ops_t pool_cpu_ops = {
+		.maxpool_forward	= cpu_maxpool_forward,
+		.maxpool_backward	= cpu_maxpool_backward,
+		.avgpool_forward	= cpu_avgpool_forward,
+		.avgpool_backward	= cpu_avgpool_backward,
+	};
+	vpu_register_ops(VPU_CPU, V_POOL_OPS, &pool_cpu_ops, NULL);
 }
 
 static void __constructor

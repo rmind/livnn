@@ -227,6 +227,52 @@ avgpool_backprop_test(void)
 	    VEC(x_grad), sizeof(x_grad), NULL);
 }
 
+/*
+ * Max-pool with padding on all-negative input: the padding elements
+ * must be ignored (i.e. treated as -inf rather than zero).
+ */
+static void
+maxpool_neg_pad_test(void)
+{
+	static const fpnum_t m[3][3] = {
+		{ -1, -2, -3 },
+		{ -4, -5, -6 },
+		{ -7, -8, -9 },
+	};
+	static const fpnum_t e[4][4] = {
+		{ -1, -1, -2, -3 },
+		{ -1, -1, -2, -3 },
+		{ -4, -4, -5, -6 },
+		{ -7, -7, -8, -9 },
+	};
+	static const fpnum_t l[4][4] = {
+		{  1,  2,  3,  4 },
+		{  5,  6,  7,  8 },
+		{  9, 10, 11, 12 },
+		{ 13, 14, 15, 16 },
+	};
+	static const fpnum_t x_grad[3][3] = {
+		{ 14, 10, 12 },
+		{ 19, 11, 12 },
+		{ 27, 15, 16 },
+	};
+	const layer_spec_t spec = {
+		.type = "max-pool",
+		.kernel_size = 2,
+		.stride = 1,
+		.padding = 1,
+	};
+	tensor_t *in, *loss;
+
+	in = create_test_tensor(1, 1, 3, 3, VEC(m));
+	run_layer_test(&spec, in, NULL, VEC(e), sizeof(e), 1, 1, 4, 4);
+
+	in = create_test_tensor(1, 1, 3, 3, VEC(m));
+	loss = create_test_tensor(1, 1, 4, 4, VEC(l));
+	run_layer_backprop_test(&spec, in, NULL, loss,
+	    VEC(x_grad), sizeof(x_grad), NULL);
+}
+
 int
 main(void)
 {
@@ -234,6 +280,7 @@ main(void)
 	avgpool_test();
 	maxpool_backprop_test();
 	avgpool_backprop_test();
+	maxpool_neg_pad_test();
 	puts("OK");
 	return 0;
 }

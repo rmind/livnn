@@ -595,8 +595,7 @@ conv_symbolic_descr(const void *ctx, FILE *fp)
 		fprintf(fp, "x%u", layer->filters);
 	if (layer->padding)
 		fprintf(fp, "-p%u", layer->padding);
-	if (layer->stride)
-		fprintf(fp, "-s%u", layer->stride);
+	fprintf(fp, "-s%u", layer->stride);
 }
 
 static void __constructor

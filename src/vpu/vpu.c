@@ -280,6 +280,7 @@ vpu_init(void)
 
 	vpu_cpu_impl_register();
 	if ((vpu = vpu_create(dev_id)) == NULL) {
+		fprintf(stderr, "failed to initialize VPU device %u\n", dev_id);
 		app_dbgx("failed to initialize VPU device %u", dev_id);
 		vpu = vpu_create(VPU_DEV_HOST);
 	}
