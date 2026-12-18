@@ -19,6 +19,7 @@
     - [Pooling (avg/max)](layers.md#pooling-avgmax)
   - [Elementary operations](layers.md#elementary-operations)
     - [Aggregation](layers.md#aggregation)
+    - [Concatenation](layers.md#concatenation)
     - [Scalar](layers.md#scalar)
   - [Activation functions](layers.md#activation-functions)
     - [Sigmoid](layers.md#sigmoid)

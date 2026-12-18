@@ -47,10 +47,12 @@ class NN:
             layer_spec.set_index(i)
 
         #
-        # Convert references to indexes in the layers list.  Format:
+        # Convert references to indexes in the layers list, one entry
+        # per edge (the order of the edges determines the order of the
+        # layer inputs, e.g. for the concatenation).  Format:
         #
         #   (
-        #       origin_0, (target_0, target_1, ...),
+        #       (origin_0, (target_0, -1)),
         #       ...
         #   )
         #
@@ -59,8 +61,8 @@ class NN:
         #
         node_idx_map = {layer: i for i, layer in enumerate(graph.get_layers())}
         links = tuple(
-            (node_idx_map[node], tuple(node_idx_map[l] for l in links) + (-1,))
-            for node, links in graph.get_adjacency_list()
+            (node_idx_map[origin], (node_idx_map[target], -1))
+            for origin, target in graph.get_edges()
         )
 
         self.spec = NNSpec(

@@ -254,9 +254,16 @@ init_downstream_grads(layer_t *l, unsigned batch_size, const tensor_dims_t *in)
 		return -1;
 	}
 	for (unsigned i = 0; i < ngrads; i++) {
+		/*
+		 * Each gradient has the shape of its edge input, i.e. the
+		 * output of the parent layer (multi-input layers, such as
+		 * concatenation, may have inputs of different shapes).
+		 */
+		const tensor_dims_t *dims = l->nparents ?
+		    &l->parents[i]->output->dims : in;
 		tensor_t *grad;
 
-		if ((grad = tensor_create(batch_size, in)) == NULL) {
+		if ((grad = tensor_create(batch_size, dims)) == NULL) {
 			// Note: others will be freed on nn_fini_volumes().
 			return -1;
 		}
@@ -791,7 +798,9 @@ nn_feed_forward(nn_t *nn, layer_t *input_layer, tensor_t *in)
 			for (unsigned i = 0; i < ngrads; i++) {
 				const tensor_t *grad =
 				    deque_get(l->downstream_grads, i);
-				ASSERT(tensor_eq_dims(&grad->dims, &in->dims));
+				const tensor_t *x = l->nparents ?
+				    l->parents[i]->output : in;
+				ASSERT(tensor_eq_dims(&grad->dims, &x->dims));
 			}
 		}
 #endif

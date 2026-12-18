@@ -44,6 +44,7 @@ cdef inline void *pymalloc(size_t n) except NULL:
 class LayerType(StrEnum):
     AGGREGATION = "aggregation"
     SCALAR = "scalar"
+    CONCAT = "concat"
     CONV2D = "conv2d"
     LINEAR = "linear"
     BATCH_NORM = "batch-norm"

@@ -204,7 +204,9 @@ nn_backprop(nn_t *nn, layer_t *initial_layer, tensor_t *initial_upstream_grad)
 
 			downstream_grad = deque_get(l->downstream_grads, i);
 			ASSERT(downstream_grad);
-			ASSERT(tensor_eq_dims(&downstream_grad->dims, &l->input));
+			ASSERT(tensor_eq_dims(&downstream_grad->dims,
+			    l->nparents ? &l->parents[i]->output->dims :
+			    &l->input));
 
 			// The edge layer is the downstream layer.
 			if (l->nparents) {

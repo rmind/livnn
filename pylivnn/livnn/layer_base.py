@@ -217,6 +217,24 @@ class Graph:
         """
         return tuple((node, node.links) for node in self._traverse(self.input))
 
+    def get_edges(self) -> tuple[tuple[Layer, Layer]]:
+        """
+        Get the edges as (origin, target) pairs, grouped by the target
+        and ordered by its origins i.e. the order of the layer inputs.
+
+        Raises ValueError if an origin is not reachable from the input.
+        """
+        nodes = self.get_layers()
+        edges = []
+        for node in nodes:
+            for origin in node.origins:
+                if origin not in nodes:
+                    raise ValueError(
+                        f"layer {origin} is not reachable from the graph input"
+                    )
+            edges.extend((origin, node) for origin in node.origins)
+        return tuple(edges)
+
     def set_assoc_nn(self, nn):
         """
         Associate the neural network object with the layers.

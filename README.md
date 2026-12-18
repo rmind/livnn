@@ -23,12 +23,13 @@ It is written in C23 and is distributed under the BSD license.
 
 Supports arbitrary computational graphs with aggregations, copy gates, etc.
 
-Currently supported layers:
+Currently supported layers include:
 - Convolutional
 - Linear (fully connected)
 - Batch normalization
 - Pooling (avg/max)
 - Softmax
+- .. and more.
 
 Also, includes support for:
 - Commonly used loss functions (MSE, Softmax-CCE, Sigmoid-BCE)

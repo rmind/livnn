@@ -23,7 +23,6 @@
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
-#include <errno.h>
 
 #define	_NN_PRIVATE
 #include "nn_impl.h"
@@ -33,15 +32,11 @@
 
 typedef struct {
 	unsigned		index;
-	uint32_t		processed: 1;
-	uint32_t		visited : 1;
-	uint32_t		flags : 30;
+	uint32_t		flags;
 	const layer_spec_t *	spec;
 
 	deque_t *		links;
 	unsigned		pending_origins;
-	unsigned		pending_links;
-	deque_t *		children;
 	deque_t *		parents;
 
 	layer_t *		layer;
@@ -55,7 +50,6 @@ graph_node_create(unsigned index, const layer_spec_t *spec)
 	node->index = index;
 	node->spec = spec;
 	node->links = deque_create(0);
-	node->children = deque_create(0);
 	node->parents = deque_create(0);
 
 	return node;
@@ -64,10 +58,6 @@ graph_node_create(unsigned index, const layer_spec_t *spec)
 static void
 graph_node_destroy(graph_node_t *node)
 {
-	ASSERT(deque_count(node->children) == 0);
-	deque_destroy(node->children);
-
-	ASSERT(deque_count(node->parents) == 0);
 	deque_destroy(node->parents);
 
 	deque_destroy(node->links);
@@ -113,17 +103,20 @@ graph_load_nodes(nn_t *nn, const layer_spec_t *specs, size_t s_count,
 	 * If NN_SEQUENTIAL, create a link to the next node in sequence.
 	 */
 	if (nn->spec->flags & NN_SEQUENTIAL) {
-		for (unsigned i = 0; i < (s_count - 1); i++) {
-			graph_node_t *parent = deque_get(nodes, i);
-			node = deque_get(nodes, i + 1);
+		for (unsigned i = 1; i < s_count; i++) {
+			graph_node_t *parent = deque_get(nodes, i - 1);
+			node = deque_get(nodes, i);
 			deque_push(parent->links, node);
-			parent->pending_links++;
+			deque_push(node->parents, parent);
 			node->pending_origins++;
 		}
 	}
 
 	/*
 	 * Gather the links from the adjacency list.
+	 *
+	 * Note: the order of the edges determines the order of the parents
+	 * (i.e. the inputs of a layer, e.g. for the concatenation).
 	 */
 	for (unsigned i = 0; i < e_count; i++) {
 		const layer_links_t *ll = &edges[i];
@@ -148,7 +141,7 @@ graph_load_nodes(nn_t *nn, const layer_spec_t *specs, size_t s_count,
 			}
 			node = deque_get(nodes, m);
 			deque_push(parent->links, node);
-			parent->pending_links++;
+			deque_push(node->parents, parent);
 			node->pending_origins++;
 		}
 	}
@@ -247,91 +240,6 @@ err:
 }
 
 /*
- * resolve_links: perform depth-first search (DFS) traversal, maintaining
- * the stack of the nodes and a separate stack of parents i.e. nodes which
- * have edges (links).  Logic:
- *
- * - Initial state: the input node is pushed to the stack ('pending').
- *   The 'parents' stack is empty as the initial node has no parent.
- *
- * - DFS: after popping the node from the stack, all its edges (links)
- *   are pushed to the stack.
- *
- * - Each node with edges (nlinks > 0) is pushed into the 'parents' stack.
- *   The parent is popped from the stack when all of its edges (links) get
- *   processed i.e. when graph_node_t::pending_links becomes zero.
- *
- * Remember the shift/reduce boundary: as we perform DFS traversal, new
- * parents will get pushed as depth increases; graph_node_t::pending_links
- * is a reference counter and the reduce (pop) happens when it reaches zero.
- */
-static int
-resolve_links(graph_node_t *input_node)
-{
-	deque_t *parents_stack = NULL, *pending = NULL;
-	graph_node_t *node;
-	int ret = -1;
-
-	if ((parents_stack = deque_create(0)) == NULL) {
-		goto out;
-	}
-
-	if ((pending = deque_create(0)) == NULL) {
-		goto out;
-	}
-	deque_push(pending, input_node);
-
-	while ((node = deque_pop_back(pending)) != NULL) {
-		graph_node_t *parent;
-
-		/*
-		 * Do we need to set the link to the layer in the parent?
-		 */
-		if ((parent = deque_peek_last(parents_stack)) != NULL) {
-			/*
-			 * Add the node to the parent.
-			 */
-			deque_push(parent->children, node);
-			if (--parent->pending_links == 0) {
-				/*
-				 * Reference count drops to zero; reduce.
-				 */
-				deque_pop_back(parents_stack);
-			}
-		}
-
-		/*
-		 * Push the links, if there are any.
-		 */
-		if (node->pending_links) {
-			const unsigned nlinks = deque_count(node->links);
-
-			for (unsigned i = 0; i < nlinks; i++) {
-				graph_node_t *child = deque_get(node->links, i);
-				deque_push(child->parents, node);
-				deque_push(pending, child);
-			}
-			deque_push(parents_stack, node);
-		}
-
-		if (deque_check_error(pending, false) ||
-		    deque_check_error(parents_stack, false)) {
-			errno = ENOMEM;
-			goto out;
-		}
-	}
-	ASSERT(deque_count(parents_stack) == 0);
-	ASSERT(deque_count(pending) == 0);
-	ret = 0;
-out:
-	if (parents_stack)
-		deque_destroy(parents_stack);
-	if (pending)
-		deque_destroy(pending);
-	return ret;
-}
-
-/*
  * layer_graph_load: given the layer specification (nodes) and links (edges),
  * produce a graph representation of the layers.
  *
@@ -366,27 +274,11 @@ layer_graph_load(nn_t *nn, const layer_spec_t *specs, size_t s_count,
 	ASSERT(deque_count(ordered_nodes) == deque_count(nodes));
 
 	/*
-	 * Resolve the links.  This populates the graph_node_t::children
-	 * and graph_node_t::parents arrays.
-	 */
-	for (unsigned i = 0; i < deque_count(nodes); i++) {
-		graph_node_t *node = deque_get(nodes, i);
-
-		if ((node->flags & L_NN_IN) == 0) {
-			continue;
-		}
-		if (resolve_links(node) == -1) {
-			error = true;
-			goto out;
-		}
-	}
-
-	/*
 	 * Create the layers from the intermediate graph nodes.
 	 */
 	for (unsigned i = 0; i < deque_count(nodes); i++) {
 		graph_node_t *node = deque_get(nodes, i);
-		const unsigned nlinks = deque_count(node->children);
+		const unsigned nlinks = deque_count(node->links);
 		const unsigned nparents = deque_count(node->parents);
 		layer_t *l;
 
@@ -418,10 +310,16 @@ layer_graph_load(nn_t *nn, const layer_spec_t *specs, size_t s_count,
 		graph_node_t *link_node;
 		unsigned slot = 0;
 
-		while ((link_node = deque_pop_back(node->children)) != NULL) {
+		/*
+		 * Children and parents, both in the order of the edges
+		 * as specified by the adjacency lists.
+		 */
+		for (unsigned j = 0; j < deque_count(node->links); j++) {
+			link_node = deque_get(node->links, j);
 			layer_set_link(l, slot++, link_node->layer);
 		}
-		while ((link_node = deque_pop_back(node->parents)) != NULL) {
+		for (unsigned j = 0; j < deque_count(node->parents); j++) {
+			link_node = deque_get(node->parents, j);
 			layer_set_link(l, slot++, link_node->layer);
 		}
 

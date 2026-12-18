@@ -288,7 +288,7 @@ test_case_05(void)
 	const char *forw_trail =
 	    ">A[-> G B C]; C[-> D E]; D#; B#; G[-> E]; E[-> F]; F#; ";
 	const char *back_trail =
-	    "F[-> E]#; E[-> G C]; G[-> A]; B[-> A]#; D[-> C]#; C[-> A]; >A; ";
+	    "F[-> E]#; E[-> C G]; G[-> A]; B[-> A]#; D[-> C]#; C[-> A]; >A; ";
 
 	test_run_walk(layer_specs, __arraycount(layer_specs), adjacency_lists,
 	    __arraycount(adjacency_lists), LAYER_ITER_FORW, forw_trail);
@@ -384,7 +384,7 @@ test_case_07(void)
 	    ">A[-> B C]; B[-> D]; D[-> C E]; "
 	    "C[-> F]; F[-> H E]; E[-> G]; G#; H#; ";
 	const char *back_trail =
-	    "H[-> F]#; G[-> E]#; E[-> D F]; "
+	    "H[-> F]#; G[-> E]#; E[-> F D]; "
 	    "F[-> C]; C[-> D A]; D[-> B]; B[-> A]; >A; ";
 
 	test_run_walk(layer_specs, __arraycount(layer_specs), adjacency_lists,

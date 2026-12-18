@@ -50,6 +50,28 @@ class AggrMul(Layer):
 
 
 #
+# CONCATENATION
+#
+
+
+class Concat(Layer):
+    """
+    Concatenation: stack the branches along the channels.
+    """
+
+    def __init__(
+        self,
+        label: Optional[str] = None,
+        input: Optional[TensorDims] = None,
+    ):
+        super().__init__(
+            LayerType.CONCAT,
+            label=label,
+            input=input,
+        )
+
+
+#
 # SCALAR
 #
 

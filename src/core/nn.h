@@ -95,6 +95,7 @@ struct layer_spec {
 	 * Layer identifier.  Currently supported:
 	 *
 	 *	"aggregation"
+	 *	"concat"
 	 *	"scalar"
 	 *	"conv2d"
 	 *	"linear"
@@ -170,6 +171,10 @@ struct layer_spec {
  * Layer's adjacency list: an array of indexes to adjacent layers.
  * The indexes must indicate the positions in the nn_spec_t::layers array.
  * The array must be terminated with -1 value.
+ *
+ * The order of the edges, i.e. the order of the adjacency lists and the
+ * order of the links within them, determines the order of the inputs of
+ * the target layer.  The same layer may have multiple adjacency lists.
  */
 typedef struct {
 	unsigned		layer;

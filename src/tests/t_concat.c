@@ -131,7 +131,8 @@ test_concat_2(void)
 {
 	/*
 	 * Test case: concatenate inputs with different number of channels
-	 * (D has 2 channels, C has 1 channel).
+	 * (D has 2 channels, C has 1 channel).  The order of the inputs is
+	 * the order of the edges: D -> E is listed before C -> E.
 	 *
 	 *	   ┌───► B ───► D ───┐
 	 *	─► A        ▲        ├─► E
@@ -172,8 +173,8 @@ test_concat_2(void)
 	static const layer_links_t adjacency_lists[] = {
 		{ .layer = 0, .links4 = { 1, 2, -1 } },  // A -> B, C
 		{ .layer = 1, .links4 = { 3, -1 } },  // B -> D
-		{ .layer = 2, .links4 = { 3, 4, -1 } },  // C -> D, E
 		{ .layer = 3, .links4 = { 4, -1 } },  // D -> E
+		{ .layer = 2, .links4 = { 3, 4, -1 } },  // C -> D, E
 	};
 	static const optim_spec_t optim_spec = {
 		.algo = OPTIM_SGD,
@@ -244,11 +245,7 @@ int
 main(void)
 {
 	test_concat_1();
-#if 0
 	test_concat_2();
-#else
-	(void)test_concat_2;
-#endif
 	puts("OK");
 	return 0;
 }

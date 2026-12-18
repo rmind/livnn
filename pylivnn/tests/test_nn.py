@@ -3,9 +3,9 @@
 #
 
 import pytest
+from livnn.core import LivnnInvalidValueError
 
 from livnn.activation import Sigmoid
-from livnn.core import LivnnInvalidValueError
 from livnn.dataset import Dataset, DatasetItem
 from livnn.layer import Add, AggrMul, Linear, Mul, Pow, WeightInitID
 from livnn.loss import BCELoss

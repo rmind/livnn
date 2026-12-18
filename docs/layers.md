@@ -144,6 +144,25 @@ AggrMul(label=None, input=None)
 ```
 - `label` – optional name for the layer.
 
+### Concatenation
+Concatenation layer combines multiple incoming branches (a fan-in) by
+stacking them along the channel dimension, in the order of the branches.
+```math
+O = \left[ X^{(1)}, X^{(2)}, \ldots, X^{(N)} \right], \qquad
+C_O = \sum_{i=1}^{N} C^{(i)}
+```
+
+Where $N$ is the number of incoming branches, $X^{(i)}$ is the input
+tensor from the $i$-th branch and $C^{(i)}$ is its number of channels.
+The inputs may have a different number of channels, but their height
+and width must be the same.  During backpropagation, each branch gets
+its corresponding slice of the upstream gradient.
+
+```python
+Concat(label=None, input=None)
+```
+- `label` – optional name for the layer.
+
 ### Scalar
 Scalar layers apply an element-wise operation between the input and a
 fixed constant $c$.
