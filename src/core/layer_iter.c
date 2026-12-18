@@ -109,7 +109,11 @@ layer_iter_setedge(layer_iter_t *iter, layer_t *edge_layer, const unsigned i)
 	iter->edge_layer = edge_layer;
 
 	iter->first_edge = (i == 0);
-	iter->last_edge = (i == (l->nlinks - 1)) || (l->nlinks == 0);
+	if (l->nparents > 1) {
+		iter->last_edge = (i == (l->nparents - 1));
+	} else {
+		iter->last_edge = true;
+	}
 }
 
 /*
@@ -144,6 +148,12 @@ bool
 layer_iter_fanout_end(const layer_iter_t *iter)
 {
 	return !!iter->last_edge;
+}
+
+unsigned
+layer_iter_fanout_index(const layer_iter_t *iter)
+{
+	return iter->edge_idx;
 }
 
 /*

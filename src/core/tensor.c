@@ -191,6 +191,36 @@ tensor_get_dims(const tensor_t *t, tensor_dims_t *dims)
 }
 
 /*
+ * tensor_get_dim: get a single dimension referenced by a its index.
+ *
+ * - The index starts with 1 and the first dimension is C (channels).
+ * - We skip zero as it may mean the batch size.
+ */
+ssize_t
+tensor_get_dim(const tensor_dims_t *dims, unsigned idx)
+{
+	const unsigned dv[] = { 0, dims->nchan, dims->height, dims->width };
+	return (idx && idx < __arraycount(dv)) ? dv[idx] : -1;
+}
+
+/*
+ * tensor_set_dim: set a single dimension references by a its index.
+ *
+ * => Mirrors tensor_get_dim().
+ */
+int
+tensor_set_dim(tensor_dims_t *dims, unsigned idx, unsigned val)
+{
+	unsigned *dv[] = { NULL, &dims->nchan, &dims->height, &dims->width };
+
+	if (idx && idx < __arraycount(dv)) {
+		*dv[idx] = val;
+		return 0;
+	}
+	return -1;
+}
+
+/*
  * tensor_get_nbytes: get the total number of bytes in the tensor.
  */
 __dso_public size_t

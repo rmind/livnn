@@ -52,6 +52,14 @@ typedef struct {
 	    const tensor_dims_t *, tensor_dims_t *);
 
 	/*
+	 * Calculate the output tensor shape (for LI_MULTI_INPUT layers),
+	 * given input dimensions of each edge.  This is used when the
+	 * output dimensions depend on varying inputs.
+	 */
+	int	(*calc_shape)(void *, const tensor_dims_t *,
+	    unsigned, tensor_dims_t *);  // optional
+
+	/*
 	 * Initialize the layer for back-propagation.  This may include
 	 * memory allocations needed only for training.  These resources
 	 * should be freed in ops->destroy().
@@ -257,6 +265,7 @@ layer_t **	layer_iter_getedges(const layer_iter_t *, size_t *);
 
 bool		layer_iter_fanout_begin(const layer_iter_t *);
 bool		layer_iter_fanout_end(const layer_iter_t *);
+unsigned	layer_iter_fanout_index(const layer_iter_t *);
 
 layer_iter_t *	layer_iter_mock(layer_t *);
 

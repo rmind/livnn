@@ -29,6 +29,9 @@ struct tensor {
 
 const tensor_dims_t *tensor_dims(const tensor_t *);
 
+ssize_t		tensor_get_dim(const tensor_dims_t *, unsigned);
+int		tensor_set_dim(tensor_dims_t *, unsigned, unsigned);
+
 void		tensor_incref(tensor_t *);
 void		tensor_decref(tensor_t *);
 

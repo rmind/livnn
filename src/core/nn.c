@@ -78,6 +78,49 @@ layer_primary_origin(layer_t *l)
 }
 
 /*
+ * calc_output_shape: calculate the output tensor dimensions.
+ *
+ * => Only applicable to multi-input layers and if the layer defines
+ *    a custom layer_ops_t::calc_shape operation.
+ */
+static int
+calc_output_dims(const layer_t *l, tensor_dims_t *out)
+{
+	const layer_ops_t *ops = l->ops;
+	layer_t **origins = l->parents;
+	unsigned edges = l->nparents;
+	tensor_dims_t *in_dims;
+	int ret;
+
+	ASSERT(ops->calc_shape);
+	ASSERT(ops->flags & LI_MULTI_INPUT);
+
+	if (!edges) {
+		// Input layer case
+		static layer_t *null_origin[] = { NULL };
+		ASSERT(l->flags & L_NN_IN);
+		origins = null_origin;
+		edges = 1;
+	}
+	ASSERT(edges == 1 || (l->flags & L_MULTI_IN) != 0);
+
+	if ((in_dims = calloc(edges, sizeof(tensor_dims_t))) == NULL) {
+		return -1;
+	}
+	for (unsigned i = 0; i < edges; i++) {
+		const layer_t *origin = origins[i];
+		const tensor_dims_t *in = origin ?
+		    &origin->output->dims : &l->input;
+
+		memcpy(&in_dims[i], in, sizeof(tensor_dims_t));
+		ASSERT(!tensor_is_zero(in));
+	}
+	ret = ops->calc_shape(l->ctx, in_dims, edges, out);
+	free(in_dims);
+	return ret;
+}
+
+/*
  * nn_init_volumes: compute the volumes and allocate the memory.
  *
  * In principle, all memory used by the network layers to feed-forward
@@ -146,10 +189,16 @@ nn_init_volumes(nn_t *nn)
 		}
 		ASSERT(l->output == NULL);  // guard
 
-		/* Calculate the tensor dimensions. */
+		/*
+		 * Initialize and calculate the output tensor dimensions.
+		 */
 		if (ops->init(l->ctx, nn->max_batch_size, in, &out) == -1) {
 			goto err;
 		}
+		if (ops->calc_shape && calc_output_dims(l, &out) == -1) {
+			goto err;
+		}
+
 		l->output = tensor_create(nn->max_batch_size, &out);
 		if (l->output == NULL) {
 			goto err;
@@ -732,12 +781,15 @@ nn_feed_forward(nn_t *nn, layer_t *input_layer, tensor_t *in)
 			}
 		}
 #if defined(DEBUG)
-		// Downstream gradient must have the same shape as X.
+		/*
+		 * Downstream gradient must have the same shape as X.
+		 * unless the layer supports different shapes.
+		 */
 		if (l->downstream_grads) {
 			unsigned ngrads = deque_count(l->downstream_grads);
 
 			for (unsigned i = 0; i < ngrads; i++) {
-				tensor_t *grad =
+				const tensor_t *grad =
 				    deque_get(l->downstream_grads, i);
 				ASSERT(tensor_eq_dims(&grad->dims, &in->dims));
 			}
